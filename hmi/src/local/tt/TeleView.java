@@ -98,6 +98,11 @@ public final class TeleView implements Runnable {
     private static final File SHADOWS_OFF_FLASH = new File(DIR, "tele-shadows-off");
     /** Shadows on unless an off file exists (default on). */
     private static volatile boolean shadows = true;
+    /** Per-gear shift points, "6000 6300 6500 ..." for gears 1.. (2026-11-29); default in TeleLayout. */
+    private static final File SHIFT_RAM = new File("/tmp/tt-tele-shift");
+    private static final File SHIFT_FLASH = new File(DIR, "tele-shift");
+    private static volatile String shiftLine;
+    private static String shiftApplied;
     private static final File GLIDE_RAM = new File("/tmp/tt-tele-glide");
     private static final File GLIDE_FLASH = new File(DIR, "tele-glide");
     private static volatile boolean glide;
@@ -269,6 +274,7 @@ public final class TeleView implements Runnable {
                         layout.bloomArt = CAR[TeleLayout.SP_BLOOM] != null && CAR[TeleLayout.SP_EMBLEM] != null
                             && CAR[TeleLayout.SP_BLOOM_HOT] != null;
                         layout.paintedStrip = stripLoaded();
+                        applyShift(layout);
                         layout.overflow = false;
                         layout.build(view, UI.page());
                         if (layout.overflow && !overflowNoted) {
@@ -1357,6 +1363,11 @@ public final class TeleView implements Runnable {
             RgdBus.note(beepCmd(bl));
         }
         shiftBeep = readLine(SHIFTBEEP_FILE);
+        String sh = readLine(SHIFT_RAM);
+        if (sh == null) {
+            sh = readLine(SHIFT_FLASH);
+        }
+        shiftLine = sh;
         themeOn = THEME_RAM.exists() || THEME_FLASH.exists();
         glide = GLIDE_RAM.exists() || GLIDE_FLASH.exists();
         shadows = !(SHADOWS_OFF_RAM.exists() || SHADOWS_OFF_FLASH.exists());
@@ -1483,6 +1494,31 @@ public final class TeleView implements Runnable {
         } catch (Throwable t) {
             return 0;
         }
+    }
+
+    /** Sets the layout's per-gear shift points from the switch file (tick thread, on change). */
+    private static void applyShift(TeleLayout t) {
+        String sh = shiftLine;
+        if (sh == null ? shiftApplied == null : sh.equals(shiftApplied)) {
+            return;
+        }
+        shiftApplied = sh;
+        int[] def = {0, 6000, 6300, 6500, 6500, 6500, 6500, 6500, 0, 0};
+        System.arraycopy(def, 0, t.gearShift, 0, def.length);
+        if (sh != null) {
+            java.util.StringTokenizer tk = new java.util.StringTokenizer(sh);
+            int g = 1;
+            while (tk.hasMoreTokens() && g < t.gearShift.length) {
+                try {
+                    int v = Integer.parseInt(tk.nextToken());
+                    t.gearShift[g] = v >= 3000 && v <= 7500 ? v : 0;
+                } catch (NumberFormatException e) {
+                    t.gearShift[g] = 0;
+                }
+                g++;
+            }
+        }
+        RgdBus.note(new StringBuffer("tele shift points: ").append(sh == null ? "default 6000 6300 6500..." : sh).toString());
     }
 
     private static String readLine(File f) {

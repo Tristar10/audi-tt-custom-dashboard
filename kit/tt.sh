@@ -537,6 +537,14 @@ tele)
                if test -f /tmp/tt-rgd.log; then grep "tele stats\|tele rx\|lost" /tmp/tt-rgd.log | tail -5; else say '  no /tmp/tt-rgd.log yet'; fi
                say '== recent errors'
                if test -f /tmp/tt-rgd.log; then grep -i "exception\|error\|failed" /tmp/tt-rgd.log | tail -5; fi;;
+        shift) # per-gear shift points, gears 1 2 3 ... (lights start 1200 rpm before; default 6000 6300 6500)
+               case "${3:-}" in
+               ""|show) if test -f /tmp/tt-tele-shift; then say "Now (RAM): $(cat /tmp/tt-tele-shift)"; elif test -f $K/tele-shift; then say "Now (flash): $(cat $K/tele-shift)"; else say 'Now: default 6000 6300 6500 6500 6500 6500 6500'; fi
+                   say 'Set: sh tt.sh tele shift 6000 6300 6500   (gears 1 2 3, rest default; 0 = default)   save: sh tt.sh tele shift save   reset: sh tt.sh tele shift off';;
+               save) if test -f /tmp/tt-tele-shift; then rw; cp /tmp/tt-tele-shift $K/tele-shift; ro; say "Saved to flash: $(cat $K/tele-shift)"; else say 'Nothing set: sh tt.sh tele shift 6000 6300 ... first.'; exit 1; fi;;
+               off) rm -f /tmp/tt-tele-shift; if test -f $K/tele-shift; then rw; rm -f $K/tele-shift; ro; fi; say 'Shift points back to the default (6000 6300 6500 ...).';;
+               *) shift 2; echo "$*" > /tmp/tt-tele-shift; say "Shift points (gear 1 2 3 ...): $* - live within 1 s, until restart (sh tt.sh tele shift save keeps them).";;
+               esac;;
         shadows) case "${3:-}" in
                on) rm -f /tmp/tt-tele-shadows-off; if test -f $K/tele-shadows-off; then rw; rm -f $K/tele-shadows-off; ro; fi; say 'Shadows on (texts, icons, bars; within 1 s).';;
                off) touch /tmp/tt-tele-shadows-off; say 'Shadows off until the next start (compare with: sh tt.sh tele stats).';;
@@ -624,7 +632,7 @@ tele)
                on) rw; touch $K/tele-on; ro; say 'Autocross view on at every MMI start.';;
                off) rw; rm -f $K/tele-on; ro; say 'Autocross view no longer on at start.';;
                *) say 'Usage: sh tt.sh tele boot on | off'; exit 2;; esac;;
-        *) say 'Usage: sh tt.sh tele on | off | demo on|off | ui open|up|down|press|back|page | glide on|off|boot | pictures | theme on|off|boot|install | selftest | check | stats [N] | shadows on|off|boot-off | keys trace|toggle N|save N | beep N | shiftbeep N|off | sounds | probe on|img|off | rot deg|-deg|rad|-rad|off | boot on|off'
+        *) say 'Usage: sh tt.sh tele on | off | demo on|off | ui open|up|down|press|back|page | glide on|off|boot | pictures | theme on|off|boot|install | selftest | check | stats [N] | shadows on|off|boot-off | shift [RPM1 RPM2 ...|save|off] | keys trace|toggle N|save N | beep N | shiftbeep N|off | sounds | probe on|img|off | rot deg|-deg|rad|-rad|off | boot on|off'
            say "   now: $(test -e /tmp/tt-tele-on && echo on || (test -e $K/tele-on && ! test -e /tmp/tt-tele-off && echo on || echo off)), demo $(test -e /tmp/tt-tele-demo && echo on || echo off), probe $(cat /tmp/tt-tele-probe 2>/dev/null || echo off), tilt $(cat /tmp/tt-tele-rot 2>/dev/null || echo -deg)"
            exit 2;;
     esac

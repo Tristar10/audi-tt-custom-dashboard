@@ -222,7 +222,15 @@ public final class TeleLayout {
     private static final int GRID_Y = 362 + D_Y;
 
     // Settings
+    /** The shift point in use this frame: from the gear (gearShift), else baseShiftRpm. */
     public int shiftRpm = 6500;
+    /** Shift point without a gear (N, no data) or for gears not set. */
+    public int baseShiftRpm = 6500;
+    /**
+     * Shift point per gear, index = gear (1..9), 0 = use baseShiftRpm (2026-11-29, user: 1st is
+     * short, the lights came too late). TeleView reads /tmp/tt-tele-shift or tele-shift on flash.
+     */
+    public final int[] gearShift = {0, 6000, 6300, 6500, 6500, 6500, 6500, 6500, 0, 0};
     public int limitRpm = 6800;
     public int barFromRpm = 0;
     public int barToRpm = 8000;
@@ -299,6 +307,7 @@ public final class TeleLayout {
     private int page;
 
     public void build(int view, int page) {
+        shiftRpm = shiftForGear();
         boolean large = view == VIEW_LARGE;
         this.page = page;
         count = 0;
@@ -1523,6 +1532,13 @@ public final class TeleLayout {
 
     private static int rd(double d) {
         return (int) Math.round(d);
+    }
+
+    /** The shift point for the gear engaged now (lights, flash, red strip, bloom, tone follow it). */
+    private int shiftForGear() {
+        int gv = ok(CH_GEAR) ? r(val[CH_GEAR]) : 0;
+        int g = gv >= 1 && gv < gearShift.length ? gearShift[gv] : 0;
+        return g > 0 ? g : baseShiftRpm;
     }
 
     private String gear() {
