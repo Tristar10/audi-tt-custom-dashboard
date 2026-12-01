@@ -121,6 +121,34 @@ OpenHaldex does not send 9, 14, 15 or 17 (no source on the bus yet). Full source
 
 They are defined in `ttlink.c`, `gauge-send.py` and OpenHaldex `mmi_link.cpp`; change all three together.
 
+**Gear (from OpenHaldex v1.1.27 / PT board v0.1.5, 2026-11-30).** MO_Istgang was always 0 on this
+car (S tronic), so channel 13 read 0 until then and the gear showed N. Now channel 13 is
+GE_Zielgang (Getriebe_11, 0x0AD): 0 in P/N, 1-7 forward (1 also at a stop in D/S), 8 = R. New
+channel 31 is the selector GE_Fahrstufe: 5 P, 6 R, 7 N, 8 D, 9 S, 0 briefly between positions.
+tele33 shows R for ch 31 = 6 or ch 13 = 8, P or N from ch 31 when ch 13 = 0, else the number.
+Per-gear shift points use 1-7 only.
+
+**Two senders (tele33).** OpenHaldex sends with the key from `tele-key` (default 0); the
+powertrain board (`mqbtelemetryreader`, listen-only on the powertrain CAN) with key + 1. Same
+ports, probing and TTA1, acked at each sender's own address and port with its own rx/lost. The
+powertrain board sends 1, 3, 5, 6, 7, 8, 13, 18, 31 and **30 = engine actual torque Nm**
+(MO_Mom_Ist_Summe; 4 stays DSG input torque), each only while fresh (< 500 ms), and keepalives
+with no entries. Per channel the head unit uses the powertrain value while that board carried
+that channel in the last 1.5 s, else OpenHaldex's. TTC1 commands go only to OpenHaldex.
+
+**TTQ1 stats query (tele33).** Any hotspot client sends the 4 bytes `TTQ1` to the receiver's
+port and gets one datagram: `TTS1` followed by JSON (meant for OpenHaldex to pass on to its phone
+app):
+
+```
+{"v":1,"up":ms,"port":49162,"bad":n,
+ "senders":[{"slot":0,"key":0,"ip":"10.173.189.x","port":p,"rx":n,"lost":n,"seq":n,"age":ms,"hz":n,"flags":n},...],
+ "ch":[[id,slot,value*1000,age ms],...]}
+```
+
+Slot 0 = OpenHaldex, 1 = powertrain board. Senders never seen are left out; channels only while
+younger than 10 s.
+
 ## Presets
 
 The MMI switches OpenHaldex between **presets**, not raw modes. A preset is a named bundle kept on

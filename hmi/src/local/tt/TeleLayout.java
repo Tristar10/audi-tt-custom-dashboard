@@ -117,6 +117,11 @@ public final class TeleLayout {
     public static final int CH_HX_TARGET = 10;
     public static final int CH_HX_ACTUAL = 11;
     public static final int CH_GEAR = 13;
+    /**
+     * Selector lever (GE_Fahrstufe, OpenHaldex v1.1.27 / PT board v0.1.5): 5 P, 6 R, 7 N, 8 D, 9 S,
+     * 0 briefly between positions. Channel 13 is then GE_Zielgang: 0 in P/N, 1-7 forward, 8 = R.
+     */
+    public static final int CH_SELECTOR = 31;
     public static final int CH_DSG = 16;
     public static final int CH_CLUTCH = 19;
     /** Steering angle in degrees, right positive (board channel 20). */
@@ -1537,15 +1542,22 @@ public final class TeleLayout {
     /** The shift point for the gear engaged now (lights, flash, red strip, bloom, tone follow it). */
     private int shiftForGear() {
         int gv = ok(CH_GEAR) ? r(val[CH_GEAR]) : 0;
-        int g = gv >= 1 && gv < gearShift.length ? gearShift[gv] : 0;
+        int g = gv >= 1 && gv <= 7 ? gearShift[gv] : 0; // 8 = R (GE_Zielgang): base
         return g > 0 ? g : baseShiftRpm;
     }
 
     private String gear() {
+        int sel = ok(CH_SELECTOR) ? r(val[CH_SELECTOR]) : -1;
+        if (sel == 6)
+            return "R";
         if (!ok(CH_GEAR))
             return "-";
         int gv = r(val[CH_GEAR]);
-        return gv <= 0 ? "N" : Integer.toString(gv);
+        if (gv == 8)
+            return "R";
+        if (gv <= 0)
+            return sel == 5 ? "P" : "N";
+        return gv <= 7 ? Integer.toString(gv) : "-";
     }
 
     private int presetIndex() {

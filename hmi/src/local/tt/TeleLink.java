@@ -22,8 +22,13 @@ import java.net.InetAddress;
  *        preset id, version = catalog), 2 SET_MODE (arg 0..10, channel 12 numbering), 3 SET_LOCK
  *        (arg 0..100 %, enters MANUAL = 11); board v1.1.21, OpenHaldex docs/PRESETS.md.
  *   TTR1 reply to a TTC1 command: "TTR1" key u32, seq u16, result u8, active u8, version u16.
- * Several senders may stream (a second CAN board later): channels are merged, newest wins. Preset
- * commands go only to the sender of the catalog (OpenHaldex).
+ * Two senders (tele33, agreed with the board sessions 2026-11-29/30): OpenHaldex with the key from
+ * tele-key (slot 0) and the powertrain board with key + 1 (slot 1, mqbtelemetryreader). Each is acked
+ * at its own address and port with its own seq/rx/lost. Per channel the powertrain value wins while
+ * that board carried that channel within STALE_MS, else OpenHaldex's. Commands (TTC1) go only to
+ * slot 0; the powertrain board never gets one.
+ *   TTQ1 stats query (any hotspot client, e.g. OpenHaldex for its phone app): "TTQ1" -> one datagram
+ *        "TTS1" + JSON text, see stats(). Read-only.
  *
  * Java 1.4 library only (HMI-patching.md): no string +, no generics, no autoboxing.
  */
@@ -37,8 +42,10 @@ final class TeleLink implements Runnable {
     static final long LINK_MS = 2000L;
 
     private static final Object LOCK = new Object();
-    private static final int[] VAL = new int[CHANNELS];
-    private static final long[] AT = new long[CHANNELS];
+    /** Senders: 0 OpenHaldex (key), 1 powertrain board (key + 1). */
+    static final int SENDERS = 2;
+    private static final int[][] VAL = new int[SENDERS][CHANNELS];
+    private static final long[][] AT = new long[SENDERS][CHANNELS];
     private static final int[] CAT_ID = new int[TeleLayout.MAXPRESET];
     private static final int[] CAT_MODE = new int[TeleLayout.MAXPRESET];
     private static final String[] CAT_NAME = new String[TeleLayout.MAXPRESET];
@@ -46,12 +53,12 @@ final class TeleLink implements Runnable {
     private static boolean started;
     private static volatile boolean wanted;
     private static int key;
-    private static long lastRx;
-    private static int lastSeq = -1;
-    private static long rx;
-    private static long lost;
-    /** Flags byte of the last TTG1 (bit 0: test pattern). */
-    private static int lastFlags;
+    private static final long[] lastRx = new long[SENDERS];
+    private static final int[] lastSeq = {-1, -1};
+    private static final long[] rx = new long[SENDERS];
+    private static final long[] lost = new long[SENDERS];
+    /** Flags byte of each sender's last TTG1 (bit 0: test pattern). */
+    private static final int[] lastFlags = new int[SENDERS];
     private static long bad;
     private static int catN;
     private static int catVer = -1;
@@ -72,13 +79,14 @@ final class TeleLink implements Runnable {
     static volatile int demoLock = 255;
     private static int ohPort;
     private static int cmdSeq;
-    private static int rateHz = -1;
-    private static long rateWindow;
-    private static int rateCount;
+    private static final int[] rateHz = {-1, -1};
+    private static final long[] rateWindow = new long[SENDERS];
+    private static final int[] rateCount = new int[SENDERS];
     private static String lastReply = "";
     private static long acks;
     private static long errors;
-    private static String lastFrom = "-";
+    private static final String[] lastFrom = {"-", "-"};
+    private static final int[] fromPort = new int[SENDERS];
     private static long winRx;
     private static long winAcks;
     private static long winBad;
@@ -164,7 +172,9 @@ final class TeleLink implements Runnable {
     private static void handle(DatagramSocket s, byte[] b, int n, InetAddress from, int port) throws Exception {
         long now = System.currentTimeMillis();
         if (n >= 12 && magic(b, 'T', 'T', 'G', '1')) {
-            if (rd32(b, 4) != key) {
+            long k = rd32(b, 4);
+            int sl = k == (key & 0xFFFFFFFFL) ? 0 : k == ((key + 1) & 0xFFFFFFFFL) ? 1 : -1;
+            if (sl < 0) {
                 bump(true);
                 return;
             }
@@ -175,32 +185,44 @@ final class TeleLink implements Runnable {
                 bump(false);
                 return;
             }
+            int joined = -1;
+            long rxN;
+            long lostN;
             synchronized (LOCK) {
-                if (lastSeq >= 0 && now - lastRx < 5000L) {
-                    int gap = (seq - lastSeq - 1) & 0xFFFF;
+                if (lastSeq[sl] >= 0 && now - lastRx[sl] < 5000L) {
+                    int gap = (seq - lastSeq[sl] - 1) & 0xFFFF;
                     if (gap > 0 && gap < 1000) {
-                        lost += gap;
+                        lost[sl] += gap;
                     }
                 }
-                lastSeq = seq;
-                lastRx = now;
-                lastFlags = flags;
-                rx++;
+                if (lastRx[sl] == 0 || now - lastRx[sl] >= LINK_MS) {
+                    joined = sl;
+                }
+                lastSeq[sl] = seq;
+                lastRx[sl] = now;
+                lastFlags[sl] = flags;
+                rx[sl]++;
                 winRx++;
-                rateCount++;
-                if (now - rateWindow >= 1000L) {
-                    rateHz = (int) (rateCount * 1000L / Math.max(1L, now - rateWindow));
-                    rateCount = 0;
-                    rateWindow = now;
+                rateCount[sl]++;
+                if (now - rateWindow[sl] >= 1000L) {
+                    rateHz[sl] = (int) (rateCount[sl] * 1000L / Math.max(1L, now - rateWindow[sl]));
+                    rateCount[sl] = 0;
+                    rateWindow[sl] = now;
                 }
                 for (int i = 0; i < count; i++) {
                     int o = 12 + i * 6;
                     int id = rd16(b, o);
                     if (id > 0 && id < CHANNELS) {
-                        VAL[id] = (int) rd32(b, o + 2);
-                        AT[id] = now;
+                        VAL[sl][id] = (int) rd32(b, o + 2);
+                        AT[sl][id] = now;
                     }
                 }
+                rxN = rx[sl];
+                lostN = lost[sl];
+            }
+            if (joined >= 0) {
+                RgdBus.note(new StringBuffer("tele sender ").append(joined == 0 ? "OpenHaldex" : "powertrain")
+                    .append(" up from ").append(from.getHostAddress()).append(':').append(port).toString());
             }
             byte[] a = new byte[20];
             a[0] = 'T';
@@ -208,16 +230,19 @@ final class TeleLink implements Runnable {
             a[2] = 'A';
             a[3] = '1';
             wr16(a, 4, seq);
-            wr32(a, 8, rx);
-            wr32(a, 12, lost);
+            wr32(a, 8, rxN);
+            wr32(a, 12, lostN);
             wr32(a, 16, now - T0);
             s.send(new DatagramPacket(a, a.length, from, port));
             synchronized (LOCK) {
                 acks++;
                 winAcks++;
-                lastFrom = from.getHostAddress();
-                tgAddr = from;
-                tgPort = port;
+                lastFrom[sl] = from.getHostAddress();
+                fromPort[sl] = port;
+                if (sl == 0) { // commands never go to the powertrain board
+                    tgAddr = from;
+                    tgPort = port;
+                }
             }
         } else if (n >= 11 && magic(b, 'T', 'T', 'P', '1')) {
             if (rd32(b, 4) != key) {
@@ -266,6 +291,15 @@ final class TeleLink implements Runnable {
                 RgdBus.note(new StringBuffer("tele catalog v=").append(ver).append(' ').append(cnt).append(" presets")
                     .toString());
             }
+        } else if (n >= 4 && magic(b, 'T', 'T', 'Q', '1')) {
+            byte[] j = stats(now).getBytes("US-ASCII");
+            byte[] a = new byte[4 + j.length];
+            a[0] = 'T';
+            a[1] = 'T';
+            a[2] = 'S';
+            a[3] = '1';
+            System.arraycopy(j, 0, a, 4, j.length);
+            s.send(new DatagramPacket(a, a.length, from, port));
         } else if (n >= 14 && magic(b, 'T', 'T', 'R', '1')) {
             StringBuffer r = new StringBuffer("reply cmd ").append(rd16(b, 8)).append(" result ")
                 .append(b[10] & 0xFF).append(" active ").append(b[11] & 0xFF);
@@ -368,12 +402,16 @@ final class TeleLink implements Runnable {
     /** Copies the latest state into the layout's inputs. */
     static void snapshot(TeleLayout t, long now) {
         synchronized (LOCK) {
-            t.link = lastRx != 0 && now - lastRx < LINK_MS;
-            // board flags bit 0: the board's test pattern (OpenHaldex v1.1.22), set on every packet of it
-            t.testData = t.link && (lastFlags & 1) != 0;
+            boolean up0 = up(0, now);
+            boolean up1 = up(1, now);
+            t.link = up0 || up1;
+            // flags bit 0: that board's test pattern (OpenHaldex v1.1.22), set on every packet of it
+            t.testData = (up0 && (lastFlags[0] & 1) != 0) || (up1 && (lastFlags[1] & 1) != 0);
             for (int i = 0; i < CHANNELS; i++) {
-                t.val[i] = VAL[i];
-                t.has[i] = AT[i] != 0 && now - AT[i] < STALE_MS;
+                // per channel: the powertrain board's value while it carried this channel lately
+                int sl = fresh(1, i, now) ? 1 : 0;
+                t.val[i] = VAL[sl][i];
+                t.has[i] = fresh(sl, i, now);
             }
             t.catN = catN;
             for (int i = 0; i < catN; i++) {
@@ -381,8 +419,64 @@ final class TeleLink implements Runnable {
                 t.catMode[i] = CAT_MODE[i];
                 t.catName[i] = CAT_NAME[i];
             }
-            t.rateHz = t.link ? rateHz : -1;
+            t.rateHz = up0 ? rateHz[0] : up1 ? rateHz[1] : -1;
         }
+    }
+
+    private static boolean up(int sl, long now) {
+        return lastRx[sl] != 0 && now - lastRx[sl] < LINK_MS;
+    }
+
+    private static boolean fresh(int sl, int ch, long now) {
+        return AT[sl][ch] != 0 && now - AT[sl][ch] < STALE_MS;
+    }
+
+    /**
+     * TTQ1 answer (for the OpenHaldex phone app), one line of JSON:
+     * {"v":1,"up":uptime ms,"port":bound port,"bad":wrong datagrams,
+     *  "senders":[{"slot":0,"key":k,"ip":"a.b.c.d","port":p,"rx":n,"lost":n,"seq":n,"age":ms,"hz":n,"flags":n},..],
+     *  "ch":[[id,slot,value*1000,age ms],..]}
+     * Senders never seen are left out; channels only while younger than 10 s.
+     */
+    static String stats(long now) {
+        StringBuffer j = new StringBuffer(900);
+        synchronized (LOCK) {
+            j.append("{\"v\":1,\"up\":").append(now - T0).append(",\"port\":").append(sock == null ? 0 : boundPort)
+                .append(",\"bad\":").append(bad).append(",\"senders\":[");
+            boolean first = true;
+            for (int sl = 0; sl < SENDERS; sl++) {
+                if (lastRx[sl] == 0) {
+                    continue;
+                }
+                if (!first) {
+                    j.append(',');
+                }
+                first = false;
+                j.append("{\"slot\":").append(sl).append(",\"key\":").append((key + sl) & 0xFFFFFFFFL)
+                    .append(",\"ip\":\"").append(lastFrom[sl]).append("\",\"port\":").append(fromPort[sl])
+                    .append(",\"rx\":").append(rx[sl]).append(",\"lost\":").append(lost[sl])
+                    .append(",\"seq\":").append(lastSeq[sl]).append(",\"age\":").append(now - lastRx[sl])
+                    .append(",\"hz\":").append(up(sl, now) ? rateHz[sl] : 0).append(",\"flags\":")
+                    .append(lastFlags[sl]).append('}');
+            }
+            j.append("],\"ch\":[");
+            first = true;
+            for (int sl = 0; sl < SENDERS; sl++) {
+                for (int i = 1; i < CHANNELS; i++) {
+                    if (AT[sl][i] == 0 || now - AT[sl][i] >= 10000L) {
+                        continue;
+                    }
+                    if (!first) {
+                        j.append(',');
+                    }
+                    first = false;
+                    j.append('[').append(i).append(',').append(sl).append(',').append(VAL[sl][i]).append(',')
+                        .append(now - AT[sl][i]).append(']');
+                }
+            }
+            j.append("]}");
+        }
+        return j.toString();
     }
 
     /** Fake values for a parked test without OpenHaldex: slow sweeps on every channel. */
@@ -425,9 +519,11 @@ final class TeleLink implements Runnable {
     static String info() {
         long now = System.currentTimeMillis();
         synchronized (LOCK) {
-            return new StringBuffer("rx=").append(rx).append(" lost=").append(lost).append(" bad=").append(bad)
-                .append(" rate=").append(rateHz).append("Hz lastRx=")
-                .append(lastRx == 0 ? -1 : now - lastRx).append("ms catalog=").append(catN).append(" v=")
+            return new StringBuffer("rx=").append(rx[0]).append(" lost=").append(lost[0]).append(" bad=").append(bad)
+                .append(" rate=").append(rateHz[0]).append("Hz lastRx=")
+                .append(lastRx[0] == 0 ? -1 : now - lastRx[0]).append("ms pt rx=").append(rx[1]).append(" lost=")
+                .append(lost[1]).append(" rate=").append(rateHz[1]).append("Hz lastRx=")
+                .append(lastRx[1] == 0 ? -1 : now - lastRx[1]).append("ms catalog=").append(catN).append(" v=")
                 .append(catVer).append(" port=").append(sock == null ? 0 : boundPort).append(' ')
                 .append(lastReply).toString();
         }
@@ -447,8 +543,9 @@ final class TeleLink implements Runnable {
             String r = new StringBuffer("rx port ").append(sock == null ? (wanted ? "binding" : "closed")
                 : String.valueOf(boundPort))
                 .append(", 10 s: rx ").append(winRx).append(" acks ").append(winAcks).append(" bad ").append(winBad)
-                .append(", from ").append(lastFrom).append(", last ")
-                .append(lastRx == 0 ? -1 : (now - lastRx) / 1000).append(" s ago, bind errors ").append(errors)
+                .append(", OpenHaldex ").append(lastFrom[0]).append(" last ")
+                .append(lastRx[0] == 0 ? -1 : (now - lastRx[0]) / 1000).append(" s ago, powertrain ").append(lastFrom[1])
+                .append(" last ").append(lastRx[1] == 0 ? -1 : (now - lastRx[1]) / 1000).append(" s ago, bind errors ").append(errors)
                 .append(", catalog ").append(catN).toString();
             winRx = 0;
             winAcks = 0;
