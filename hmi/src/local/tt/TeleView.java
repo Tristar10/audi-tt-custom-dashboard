@@ -39,6 +39,8 @@ import de.esolutions.hmi.widgets.audi.base.eal.TextureDescription;
  *                        "stop"), then the file is deleted; the log has the delay (TeleBeep)
  *                        tele35: "navi [CONN [TONE]]" = the navigation app's beep (audio connection,
  *                        fade-in, tone; default 120 14), see TeleBeep.navi
+ *                        tele36 sound lab: own|own2 CLIENT CONN TONE, hold CLIENT CONN, tap TONE [ring],
+ *                        release, ring CLIENT CONN TONE MS, tts TEXT, clients (TeleSound)
  *   /tmp/tt-tele-shiftbeep  tele10: "N [system|ring]" (tele35 also "navi CONN TONE"): play that tone each time rpm rises past
  *                        the shift point (re-armed 300 rpm below it)
  *   /tmp/tt-tele-theme   tele17: the itasha theme (or /mnt/app/root/tt/tele-theme): the background
@@ -223,6 +225,7 @@ public final class TeleView implements Runnable {
                 }
                 TeleLink.want(on && !demo);
                 TeleBeep.poll(now);
+                TeleSound.poll(now);
                 if (on) {
                     stats(now);
                 }
@@ -1438,6 +1441,10 @@ public final class TeleView implements Runnable {
     private static String beepCmd(String l) {
         java.util.StringTokenizer t = new java.util.StringTokenizer(l);
         String a = t.hasMoreTokens() ? t.nextToken() : "";
+        if (a.equals("own") || a.equals("own2") || a.equals("hold") || a.equals("tap") || a.equals("release")
+            || a.equals("ring") || a.equals("tts") || a.equals("clients")) {
+            return TeleSound.cmd(a, t); // tele36 sound lab
+        }
         if (a.equals("navi")) {
             int conn = 120;
             int tone = 14;
@@ -1459,17 +1466,50 @@ public final class TeleView implements Runnable {
         try {
             return TeleBeep.play(which, Integer.parseInt(a));
         } catch (NumberFormatException e) {
-            return "tele beep: N [system|ring] | default [system|ring] | navi [CONN [TONE]] | stop";
+            return "tele beep: N [system|ring] | default | navi C T | own|own2 CL C T | hold CL C | tap T | release | ring CL C T MS | tts TEXT | clients | stop";
         }
     }
 
-    /** Shift tone test: once per rise past the shift point, re-armed 300 rpm below it. */
+    /**
+     * Shift tone test: once per rise past the shift point, re-armed 300 rpm below it.
+     * tele36 "hold CLIENT CONN TONE": the audio connection is faded in from 800 rpm below the shift
+     * point, the tone then plays without the connection set-up; released again 1100 rpm below.
+     */
     private static void shiftTone(TeleLayout layout) {
         String sb = shiftBeep;
         if (sb == null) {
             return;
         }
         int rpm = layout.link && layout.has[TeleLayout.CH_RPM] ? (layout.val[TeleLayout.CH_RPM] + 500) / 1000 : 0;
+        if (sb.startsWith("hold")) {
+            java.util.StringTokenizer t = new java.util.StringTokenizer(sb);
+            t.nextToken();
+            int cl;
+            int conn = 120;
+            int tone = 17;
+            try {
+                cl = TeleSound.client(t.hasMoreTokens() ? t.nextToken() : "touchpad");
+                conn = t.hasMoreTokens() ? Integer.parseInt(t.nextToken()) : conn;
+                tone = t.hasMoreTokens() ? Integer.parseInt(t.nextToken()) : tone;
+            } catch (NumberFormatException e) {
+                return;
+            }
+            boolean held = TeleSound.held(cl, conn);
+            if (!held && rpm >= layout.shiftRpm - 800 && rpm > 0) {
+                RgdBus.note(new StringBuffer("tele shift hold at ").append(rpm).append(" rpm: ")
+                    .append(TeleSound.hold(cl, conn)).toString());
+            } else if (held && rpm < layout.shiftRpm - 1100) {
+                RgdBus.note(TeleSound.release("below the shift point"));
+            }
+            if (beepArmed && rpm >= layout.shiftRpm) {
+                beepArmed = false;
+                RgdBus.note(new StringBuffer("tele shift tone at ").append(rpm).append(" rpm: ")
+                    .append(TeleSound.tap(tone, false)).toString());
+            } else if (!beepArmed && rpm < layout.shiftRpm - 300) {
+                beepArmed = true;
+            }
+            return;
+        }
         if (beepArmed && rpm >= layout.shiftRpm) {
             beepArmed = false;
             RgdBus.note(new StringBuffer("tele shift tone at ").append(rpm).append(" rpm: ").append(beepCmd(sb))

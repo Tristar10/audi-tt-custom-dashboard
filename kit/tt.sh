@@ -502,9 +502,38 @@ tele)
                   exit 2;; esac;;
         beep) case "${3:-}" in
                ""|-h) say 'Usage: sh tt.sh tele beep N [system|ring] | default [system|ring] | navi [CONN [TONE]] | stop'
-                      say '   plays the head unit tone N once (view must be on); delay in: grep beep /tmp/tt-rgd.log'
-                      say '   navi: the navigation app beep (audio connection + tone), default 120 14; all of them: sh tt.sh tele beeps'; exit 2;;
-               *) echo "$3 ${4:-system} ${5:-}" > /tmp/tt-tele-beep; say "Tone $3 ${4:-} ${5:-} requested; within 1 s. Log: grep beep /tmp/tt-rgd.log | tail";; esac;;
+                      say '   tele36: own|own2 CLIENT CONN TONE | hold CLIENT CONN | tap TONE [ring] | release | ring CLIENT CONN TONE MS | tts TEXT | clients'
+                      say '   CLIENT: touchpad tone ringtone car info sds or a number. Everything at once: sh tt.sh tele soundlab'
+                      say '   log: grep "tele beep\|tele sound" /tmp/tt-rgd.log | tail'; exit 2;;
+               *) a=$3; shift 3; r="$*"; case "$a" in [0-9]*|default) r=${r:-system};; esac
+                  echo "$a $r" > /tmp/tt-tele-beep; say "Requested: $a $r (within 1 s). Log: grep \"tele beep\|tele sound\" /tmp/tt-rgd.log | tail";; esac;;
+        soundlab) # tele36: every sound route once, numbered; note the numbers you hear (parked, music on)
+               n0=$(wc -l < /tmp/tt-rgd.log 2>/dev/null || echo 0)
+               say 'Sound lab: about 90 s. Music on at normal volume. Note the numbers you HEAR, how loud, and if the music dips.'
+               lab(){ say "#$1  $2"; echo "$3" > /tmp/tt-tele-beep; sleep ${4:-4}; }
+               echo clients > /tmp/tt-tele-beep; sleep 2
+               lab 1 'navigation beep: traffic-map tone (120 14)' 'navi 120 14'
+               lab 2 'navigation beep: beep 2 (120 17)' 'navi 120 17'
+               lab 3 'navigation beep: POI warning (235 21)' 'navi 235 21'
+               lab 4 'own connection, exactly the radio preset-store beep (touchpad 120 17, two-step)' 'own2 touchpad 120 17'
+               lab 5 'own connection: beep 2 (17)' 'own touchpad 120 17'
+               lab 6 'own connection: beep (14)' 'own touchpad 120 14'
+               lab 7 'own connection: warning 1 (15)' 'own touchpad 120 15'
+               lab 8 'own connection: warning 2 (16)' 'own touchpad 120 16'
+               lab 9 'own connection: beep 3 (19)' 'own touchpad 120 19'
+               lab 10 'own connection: touch click (20)' 'own touchpad 120 20'
+               lab 11 'own connection: heartbeat connection (tone 48, beep 14)' 'own tone 48 14'
+               lab 12 'own connection: TV warning connection (121, beep 14)' 'own touchpad 121 14'
+               lab 13 'HELD connection: 4 quick taps follow (17, 17, 14, 15) - instant?' 'hold touchpad 120' 2
+               for tn in 17 17 14 15; do echo "tap $tn" > /tmp/tt-tele-beep; sleep 2; done
+               echo release > /tmp/tt-tele-beep; sleep 2
+               lab 14 'ringtone 1 cut to 300 ms (own connection)' 'ring touchpad 120 0 300'
+               lab 15 'ringtone 4 cut to 300 ms' 'ring touchpad 120 3 300'
+               lab 16 'text to speech: "Shift"' 'tts Shift' 5
+               echo release > /tmp/tt-tele-beep; sleep 1
+               say '== log (send me this):'
+               tail -n +$((n0 + 1)) /tmp/tt-rgd.log | grep "tele beep\|tele sound\|audio clients" > /tmp/tt-soundlab.txt
+               cat /tmp/tt-soundlab.txt; say "(also in /tmp/tt-soundlab.txt)";;
         beeps) # tele35: the navigation app's beep path with each candidate tone, 4 s apart (view must be on)
                for ct in "120 14" "120 17" "235 21" "120 19" "120 13" "120 15" "120 16" "235 14"; do
                    echo "navi $ct" > /tmp/tt-tele-beep; say "navi $ct  (connection, tone) - heard it?"; sleep 4
@@ -512,8 +541,10 @@ tele)
                grep "tele beep" /tmp/tt-rgd.log | tail -24;;
         shiftbeep) case "${3:-}" in
                off) rm -f /tmp/tt-tele-shiftbeep; say 'Shift tone off.';;
-               ""|-h) say 'Usage: sh tt.sh tele shiftbeep N [system|ring] | navi CONN TONE | off   (plays it each time rpm rises past the shift point)'; exit 2;;
-               *) echo "$3 ${4:-system} ${5:-}" > /tmp/tt-tele-shiftbeep; say "Shift tone: $3 ${4:-} ${5:-} at the shift point. Off: sh tt.sh tele shiftbeep off";; esac;;
+               ""|-h) say 'Usage: sh tt.sh tele shiftbeep N [system|ring] | navi CONN TONE | own CLIENT CONN TONE | hold CLIENT CONN TONE | off'
+                      say '   plays it each time rpm rises past the shift point; hold = connection faded in from 800 rpm below (no set-up delay)'; exit 2;;
+               *) a=$3; shift 3; r="$*"; case "$a" in [0-9]*|default) r=${r:-system};; esac
+                  echo "$a $r" > /tmp/tt-tele-shiftbeep; say "Shift tone: $a $r at the shift point. Off: sh tt.sh tele shiftbeep off";; esac;;
         sounds) say 'Sound files on the head unit (also saved to /tmp/tt-sounds.txt):'
                 find /mnt /eso /fs -type f \( -name '*.wav' -o -name '*.WAV' -o -name '*.pcm' -o -name '*.mp3' -o -name '*.ogg' \) > /tmp/tt-sounds.txt 2>/dev/null
                 cat /tmp/tt-sounds.txt | head -60; say "$(wc -l < /tmp/tt-sounds.txt) files";;
@@ -640,7 +671,7 @@ tele)
                on) rw; touch $K/tele-on; ro; say 'Autocross view on at every MMI start.';;
                off) rw; rm -f $K/tele-on; ro; say 'Autocross view no longer on at start.';;
                *) say 'Usage: sh tt.sh tele boot on | off'; exit 2;; esac;;
-        *) say 'Usage: sh tt.sh tele on | off | demo on|off | ui open|up|down|press|back|page | glide on|off|boot | pictures | theme on|off|boot|install | selftest | check | stats [N] | shadows on|off|boot-off | shift [RPM1 RPM2 ...|save|off] | keys trace|toggle N|save N | beep N|navi C T | beeps | shiftbeep N|navi C T|off | sounds | probe on|img|off | rot deg|-deg|rad|-rad|off | boot on|off'
+        *) say 'Usage: sh tt.sh tele on | off | demo on|off | ui open|up|down|press|back|page | glide on|off|boot | pictures | theme on|off|boot|install | selftest | check | stats [N] | shadows on|off|boot-off | shift [RPM1 RPM2 ...|save|off] | keys trace|toggle N|save N | beep N|navi C T|own CL C T|hold CL C|tap T|release|ring|tts T | beeps | soundlab | shiftbeep N|navi C T|own CL C T|hold CL C T|off | sounds | probe on|img|off | rot deg|-deg|rad|-rad|off | boot on|off'
            say "   now: $(test -e /tmp/tt-tele-on && echo on || (test -e $K/tele-on && ! test -e /tmp/tt-tele-off && echo on || echo off)), demo $(test -e /tmp/tt-tele-demo && echo on || echo off), probe $(cat /tmp/tt-tele-probe 2>/dev/null || echo off), tilt $(cat /tmp/tt-tele-rot 2>/dev/null || echo -deg)"
            exit 2;;
     esac

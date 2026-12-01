@@ -452,6 +452,22 @@ TONE`, `sh tt.sh tele beeps` (8 candidates, 4 s apart), `tele shiftbeep navi CON
 "faded in, tone started after X ms" (request to sound, to the 33 ms frame) and the end. Not tried on
 the car yet.
 
+**tele36 sound lab (2026-12-01).** `sh tt.sh tele soundlab` runs every route once, numbered, about
+90 s, and writes /tmp/tt-soundlab.txt: 1-3 navigation beep; 4 our own connection exactly like the radio
+preset-store beep (client touchpad = CLIENT_TTS_TOUCHPAD, `requestConnection(120)`, `fadeToConnection`
+on startConnection, tone 17); 5-10 the same with `requestAndFadeToConnection` and tones 17, 14, 15, 16,
+19, 20; 11 the heartbeat connection (client tone, 48); 12 the TV warning-beep connection (121); 13 a
+HELD connection with four taps (the delay without set-up); 14-15 ringtones 1 and 4 cut to 300 ms; 16
+text to speech "Shift" (TTSService.speak). Our listener is an OSGi `HMIAudioServiceListener` service
+with `AUDIO_CLIENT_ID` (AudioActivator hands it to ATIPAudioManager.registerListener; several
+listeners per client are kept), and we only act on the connection we asked for; every request is
+released on the tone's end or a timeout (5 s fade-in, 6 s tone, 30 s hold). `TeleSound` also logs the
+native wave player's answers through a hook on `WavePlayerMaster$DSIWavePlayerListenerImpl`
+(audioTriggerResponse incl. BUSY / NOT_POSSIBLE / REGISTRATION_MISSING, setPlayTone result, audio
+state, asyncException). Single commands: `tele beep own|own2 CLIENT CONN TONE`, `hold CLIENT CONN`,
+`tap TONE [ring]`, `release`, `ring CLIENT CONN TONE MS`, `tts TEXT`, `clients`. Shift tone with the
+connection held from 800 rpm below the shift point: `tele shiftbeep hold touchpad 120 17`.
+
 ### Earlier: tele9
 
 

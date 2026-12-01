@@ -240,6 +240,48 @@ public final class PatchZoom implements Opcodes {
      *     }
      * = what a long press and its release do: Siri button down + up.
      */
+    /**
+     * tele36 sound lab: logs what the native wave player answers (the stock code only writes it to its
+     * own log channel): WavePlayerMaster$DSIWavePlayerListenerImpl audioTriggerResponse / setPlayTone /
+     * updateAudioRequest / asyncException -> local/tt/TeleSound.wp*(this, args...). The stock body
+     * always runs. The class is version 49 (no stack map frames needed).
+     */
+    static void patchWaveSpy(String jar, String outdir) throws Exception {
+        String cls = "de/audi/tghu/waveplayer/WavePlayerMaster$DSIWavePlayerListenerImpl";
+        String[][] specs = {
+            { "audioTriggerResponse", "(I)V", "wpTrigger" },
+            { "setPlayTone", "(I)V", "wpSetPlayTone" },
+            { "updateAudioRequest", "(II)V", "wpAudioRequest" },
+            { "asyncException", "(ILjava/lang/String;I)V", "wpAsync" },
+        };
+        ClassNode cn = new ClassNode();
+        new ClassReader(read(jar, cls)).accept(cn, 0);
+        if (cn.version > 49) throw new IllegalStateException(cls + " version " + cn.version);
+        for (String[] sp : specs) {
+            int n = 0;
+            for (MethodNode m : cn.methods) {
+                if (!m.name.equals(sp[0]) || !m.desc.equals(sp[1])) continue;
+                InsnList pre = new InsnList();
+                pre.add(new VarInsnNode(ALOAD, 0));
+                org.objectweb.asm.Type[] argTypes = org.objectweb.asm.Type.getArgumentTypes(sp[1]);
+                int slot = 1;
+                for (org.objectweb.asm.Type t : argTypes) {
+                    pre.add(new VarInsnNode(t.getOpcode(ILOAD), slot));
+                    slot += t.getSize();
+                }
+                pre.add(new MethodInsnNode(INVOKESTATIC, "local/tt/TeleSound", sp[2],
+                    "(Ljava/lang/Object;" + sp[1].substring(1), false));
+                m.instructions.insert(pre);
+                n++;
+            }
+            if (n != 1) throw new IllegalStateException("expected one " + cls + "." + sp[0] + sp[1] + ", found " + n);
+        }
+        ClassWriter cw = new ClassWriter(ClassWriter.COMPUTE_MAXS);
+        cn.accept(cw);
+        write(Path.of(outdir, cls + ".class"), cw.toByteArray());
+        System.out.println("patched " + cls + " (wave player replies to TeleSound, class version " + cn.version + ")");
+    }
+
     static void patchVoiceKey(String jar, String outdir) throws Exception {
         String cls = "de/audi/app/sdsmanager/SDSHMIListener";
         String mgr = "de/audi/app/sdsmanager/AppSDSManager";
@@ -480,6 +522,7 @@ public final class PatchZoom implements Opcodes {
         patchScreenFactory(args[0], args[2]);
         patchOptionDrawers(args[0], args[2]);
         patchVoiceKey(args[0], args[2]);
+        patchWaveSpy(args[0], args[2]);
         patchSpy(args[0], args[2], "de/audi/tghu/navi/app/cluster/KOMOService", new String[][] {
             { "setRouteInfo", "([Lorg/dsi/ifc/komoview/RouteInfoElement;)V", "komoInfo" },
             { "setRouteInfoElement", "(Lorg/dsi/ifc/komoview/RouteInfoElement;)V", "komoElem" },
