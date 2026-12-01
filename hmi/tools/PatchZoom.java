@@ -232,6 +232,67 @@ public final class PatchZoom implements Opcodes {
         System.out.println("patched " + cls + ".getOptionDrawers (settings rows in map options, class version " + cn.version + ")");
     }
 
+    /**
+     * v64: SDSHMIListener.handlePTTShort (class version 46): at the stock "Starting session normally"
+     * block (every earlier case - Audi session running, aborting, wait state, Siri active - stays stock):
+     *     if (SiriKey.shortPress(terminalModeSDSHandler, sdsManager)) {
+     *         handlePTTLong(); setLongPushActive(false); sdsManager.notifyExternalSDSKeyListeners(3); return;
+     *     }
+     * = what a long press and its release do: Siri button down + up.
+     */
+    static void patchVoiceKey(String jar, String outdir) throws Exception {
+        String cls = "de/audi/app/sdsmanager/SDSHMIListener";
+        String mgr = "de/audi/app/sdsmanager/AppSDSManager";
+        String tm = "de/audi/app/sdsmanager/apps/terminalmode/ITerminalModeSDSHandler";
+        String marker = "SDSHMIListener#handlePTTShort: Starting session normally!";
+        ClassNode cn = new ClassNode();
+        new ClassReader(read(jar, cls)).accept(cn, 0);
+        if (cn.version > V1_2) throw new IllegalStateException(cls + " version " + cn.version);
+        boolean hasLong = false, hasPush = false;
+        for (MethodNode m : cn.methods) {
+            if (m.name.equals("handlePTTLong") && m.desc.equals("()V")) hasLong = true;
+            if (m.name.equals("setLongPushActive") && m.desc.equals("(Z)V")) hasPush = true;
+        }
+        if (!hasLong || !hasPush) throw new IllegalStateException("handlePTTLong/setLongPushActive missing");
+        int n = 0;
+        for (MethodNode m : cn.methods) {
+            if (!m.name.equals("handlePTTShort") || !m.desc.equals("()V")) continue;
+            for (var insn : m.instructions.toArray()) {
+                if (!(insn instanceof org.objectweb.asm.tree.LdcInsnNode) || !marker.equals(((org.objectweb.asm.tree.LdcInsnNode) insn).cst)) continue;
+                // the block starts at the label the previous check jumps to
+                var start = insn.getPrevious();
+                while (start != null && !(start instanceof LabelNode)) start = start.getPrevious();
+                if (start == null) throw new IllegalStateException("no label before the normal-start block");
+                InsnList pre = new InsnList();
+                LabelNode stock = new LabelNode();
+                pre.add(new VarInsnNode(ALOAD, 0));
+                pre.add(new org.objectweb.asm.tree.FieldInsnNode(GETFIELD, cls, "terminalModeSDSHandler", "L" + tm + ";"));
+                pre.add(new VarInsnNode(ALOAD, 0));
+                pre.add(new org.objectweb.asm.tree.FieldInsnNode(GETFIELD, cls, "sdsManager", "L" + mgr + ";"));
+                pre.add(new MethodInsnNode(INVOKESTATIC, "local/tt/SiriKey", "shortPress", "(Ljava/lang/Object;Ljava/lang/Object;)Z", false));
+                pre.add(new JumpInsnNode(IFEQ, stock));
+                pre.add(new VarInsnNode(ALOAD, 0));
+                pre.add(new MethodInsnNode(INVOKESPECIAL, cls, "handlePTTLong", "()V", false));
+                pre.add(new VarInsnNode(ALOAD, 0));
+                pre.add(new InsnNode(ICONST_0));
+                pre.add(new MethodInsnNode(INVOKEVIRTUAL, cls, "setLongPushActive", "(Z)V", false));
+                pre.add(new VarInsnNode(ALOAD, 0));
+                pre.add(new org.objectweb.asm.tree.FieldInsnNode(GETFIELD, cls, "sdsManager", "L" + mgr + ";"));
+                pre.add(new InsnNode(ICONST_3));
+                pre.add(new MethodInsnNode(INVOKEVIRTUAL, mgr, "notifyExternalSDSKeyListeners", "(I)V", false));
+                pre.add(new InsnNode(RETURN));
+                pre.add(stock);
+                m.instructions.insert(start, pre);
+                n++;
+            }
+        }
+        if (n != 1) throw new IllegalStateException("expected one normal-start block in handlePTTShort, found " + n);
+        ClassWriter cw = new ClassWriter(ClassWriter.COMPUTE_MAXS);
+        cn.accept(cw);
+        write(Path.of(outdir, cls + ".class"), cw.toByteArray());
+        System.out.println("patched " + cls + ".handlePTTShort (voice button -> Siri, class version " + cn.version + ")");
+    }
+
     /** CombiBAPListener.setCombiService(service): RgdBus.combi(this, service); then the stock body. */
     static void patchCombiService(ClassNode cn) {
         int n = 0;
@@ -418,6 +479,7 @@ public final class PatchZoom implements Opcodes {
         patchViewMode(args[0], args[2]);
         patchScreenFactory(args[0], args[2]);
         patchOptionDrawers(args[0], args[2]);
+        patchVoiceKey(args[0], args[2]);
         patchSpy(args[0], args[2], "de/audi/tghu/navi/app/cluster/KOMOService", new String[][] {
             { "setRouteInfo", "([Lorg/dsi/ifc/komoview/RouteInfoElement;)V", "komoInfo" },
             { "setRouteInfoElement", "(Lorg/dsi/ifc/komoview/RouteInfoElement;)V", "komoElem" },
