@@ -501,13 +501,19 @@ tele)
                *) say 'Usage: sh tt.sh tele rot deg | -deg | rad | -rad | off   (default -deg, right on the car)'
                   exit 2;; esac;;
         beep) case "${3:-}" in
-               ""|-h) say 'Usage: sh tt.sh tele beep N [system|ring] | default [system|ring] | stop'
-                      say '   plays the head unit tone N once (view must be on); delay in: grep beep /tmp/tt-rgd.log'; exit 2;;
-               *) echo "$3 ${4:-system}" > /tmp/tt-tele-beep; say "Tone $3 (${4:-system}) requested; within 1 s. Log: grep beep /tmp/tt-rgd.log | tail";; esac;;
+               ""|-h) say 'Usage: sh tt.sh tele beep N [system|ring] | default [system|ring] | navi [CONN [TONE]] | stop'
+                      say '   plays the head unit tone N once (view must be on); delay in: grep beep /tmp/tt-rgd.log'
+                      say '   navi: the navigation app beep (audio connection + tone), default 120 14; all of them: sh tt.sh tele beeps'; exit 2;;
+               *) echo "$3 ${4:-system} ${5:-}" > /tmp/tt-tele-beep; say "Tone $3 ${4:-} ${5:-} requested; within 1 s. Log: grep beep /tmp/tt-rgd.log | tail";; esac;;
+        beeps) # tele35: the navigation app's beep path with each candidate tone, 4 s apart (view must be on)
+               for ct in "120 14" "120 17" "235 21" "120 19" "120 13" "120 15" "120 16" "235 14"; do
+                   echo "navi $ct" > /tmp/tt-tele-beep; say "navi $ct  (connection, tone) - heard it?"; sleep 4
+               done
+               grep "tele beep" /tmp/tt-rgd.log | tail -24;;
         shiftbeep) case "${3:-}" in
                off) rm -f /tmp/tt-tele-shiftbeep; say 'Shift tone off.';;
-               ""|-h) say 'Usage: sh tt.sh tele shiftbeep N [system|ring] | off   (plays tone N each time rpm rises past 6500)'; exit 2;;
-               *) echo "$3 ${4:-system}" > /tmp/tt-tele-shiftbeep; say "Shift tone: tone $3 (${4:-system}) at the shift point. Off: sh tt.sh tele shiftbeep off";; esac;;
+               ""|-h) say 'Usage: sh tt.sh tele shiftbeep N [system|ring] | navi CONN TONE | off   (plays it each time rpm rises past the shift point)'; exit 2;;
+               *) echo "$3 ${4:-system} ${5:-}" > /tmp/tt-tele-shiftbeep; say "Shift tone: $3 ${4:-} ${5:-} at the shift point. Off: sh tt.sh tele shiftbeep off";; esac;;
         sounds) say 'Sound files on the head unit (also saved to /tmp/tt-sounds.txt):'
                 find /mnt /eso /fs -type f \( -name '*.wav' -o -name '*.WAV' -o -name '*.pcm' -o -name '*.mp3' -o -name '*.ogg' \) > /tmp/tt-sounds.txt 2>/dev/null
                 cat /tmp/tt-sounds.txt | head -60; say "$(wc -l < /tmp/tt-sounds.txt) files";;
@@ -634,7 +640,7 @@ tele)
                on) rw; touch $K/tele-on; ro; say 'Autocross view on at every MMI start.';;
                off) rw; rm -f $K/tele-on; ro; say 'Autocross view no longer on at start.';;
                *) say 'Usage: sh tt.sh tele boot on | off'; exit 2;; esac;;
-        *) say 'Usage: sh tt.sh tele on | off | demo on|off | ui open|up|down|press|back|page | glide on|off|boot | pictures | theme on|off|boot|install | selftest | check | stats [N] | shadows on|off|boot-off | shift [RPM1 RPM2 ...|save|off] | keys trace|toggle N|save N | beep N | shiftbeep N|off | sounds | probe on|img|off | rot deg|-deg|rad|-rad|off | boot on|off'
+        *) say 'Usage: sh tt.sh tele on | off | demo on|off | ui open|up|down|press|back|page | glide on|off|boot | pictures | theme on|off|boot|install | selftest | check | stats [N] | shadows on|off|boot-off | shift [RPM1 RPM2 ...|save|off] | keys trace|toggle N|save N | beep N|navi C T | beeps | shiftbeep N|navi C T|off | sounds | probe on|img|off | rot deg|-deg|rad|-rad|off | boot on|off'
            say "   now: $(test -e /tmp/tt-tele-on && echo on || (test -e $K/tele-on && ! test -e /tmp/tt-tele-off && echo on || echo off)), demo $(test -e /tmp/tt-tele-demo && echo on || echo off), probe $(cat /tmp/tt-tele-probe 2>/dev/null || echo off), tilt $(cat /tmp/tt-tele-rot 2>/dev/null || echo -deg)"
            exit 2;;
     esac

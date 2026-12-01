@@ -37,7 +37,9 @@ import de.esolutions.hmi.widgets.audi.base.eal.TextureDescription;
  *   /tmp/tt-tele-font    text size in percent of the layout's (default 70, see fontPct)
  *   /tmp/tt-tele-beep    tele10: "N [system|ring]" plays the head unit's tone N once (or "default",
  *                        "stop"), then the file is deleted; the log has the delay (TeleBeep)
- *   /tmp/tt-tele-shiftbeep  tele10: "N [system|ring]": play that tone each time rpm rises past
+ *                        tele35: "navi [CONN [TONE]]" = the navigation app's beep (audio connection,
+ *                        fade-in, tone; default 120 14), see TeleBeep.navi
+ *   /tmp/tt-tele-shiftbeep  tele10: "N [system|ring]" (tele35 also "navi CONN TONE"): play that tone each time rpm rises past
  *                        the shift point (re-armed 300 rpm below it)
  *   /tmp/tt-tele-theme   tele17: the itasha theme (or /mnt/app/root/tt/tele-theme): the background
  *                        pictures /mnt/app/root/tt/theme-classic.rgba and theme-sport.rgba (1440 x
@@ -220,6 +222,7 @@ public final class TeleView implements Runnable {
                     }
                 }
                 TeleLink.want(on && !demo);
+                TeleBeep.poll(now);
                 if (on) {
                     stats(now);
                 }
@@ -1431,10 +1434,21 @@ public final class TeleView implements Runnable {
         }
     }
 
-    /** "N [system|ring]", "default [system|ring]" or "stop". */
+    /** "N [system|ring]", "default [system|ring]", "navi [CONN [TONE]]" or "stop". */
     private static String beepCmd(String l) {
         java.util.StringTokenizer t = new java.util.StringTokenizer(l);
         String a = t.hasMoreTokens() ? t.nextToken() : "";
+        if (a.equals("navi")) {
+            int conn = 120;
+            int tone = 14;
+            try {
+                conn = t.hasMoreTokens() ? Integer.parseInt(t.nextToken()) : conn;
+                tone = t.hasMoreTokens() ? Integer.parseInt(t.nextToken()) : tone;
+            } catch (NumberFormatException e) {
+                // "navi system" from tt.sh: defaults
+            }
+            return TeleBeep.navi(conn, tone);
+        }
         String which = t.hasMoreTokens() ? t.nextToken() : "system";
         if (a.equals("stop")) {
             return TeleBeep.stop();
@@ -1445,7 +1459,7 @@ public final class TeleView implements Runnable {
         try {
             return TeleBeep.play(which, Integer.parseInt(a));
         } catch (NumberFormatException e) {
-            return "tele beep: N [system|ring] | default [system|ring] | stop";
+            return "tele beep: N [system|ring] | default [system|ring] | navi [CONN [TONE]] | stop";
         }
     }
 
