@@ -438,6 +438,20 @@ and formats); `sh tt.sh tele beep N` (or `beep N ring`, `beep default`, `beep st
 once; `grep beep /tmp/tt-rgd.log | tail` shows "playing after X ms" and "finished after Y ms".
 `sh tt.sh tele shiftbeep N` plays it each time rpm rises past 6500 (try with `tele demo on`).
 
+**tele35 (2026-12-01): audio connection first.** The tele20 silence is explained by the stock code:
+`WavePlayerMaster.playTone` only sends DSIWavePlayer `setPlayTone` + `audioTrigger`; the native
+player's answer (`audioTriggerResponse`: busy / not possible / registration missing) is only logged,
+and the client just sees ACTIVE -> IDLE. Every stock beep first asks the audio manager
+(`HMIAudioService`) for a connection, waits for `fadedIn`, plays a system tone, and releases the
+connection when it ends: radio preset store `BeepHandler` (client TTS_TOUCHPAD, connection 120, tone
+17 BEEP_2), navigation POI warning (235, 21 NAVPOI), traffic mini map (120, 14 BEEP). The navigation
+app does it in one public call, `Navigation.getInstance().getNaviAudioHandler().requestBeepTone(conn,
+tone)`. Tone ids (DSIWavePlayer): 0-9 ringtones, 10 heartbeat, 12 SMS, 13 touchscreen, 14 beep, 15/16
+warning, 17 beep 2, 19 beep 3, 20 touchscreen 2, 21 navi POI. tele35: `sh tt.sh tele beep navi CONN
+TONE`, `sh tt.sh tele beeps` (8 candidates, 4 s apart), `tele shiftbeep navi CONN TONE`; the log has
+"faded in, tone started after X ms" (request to sound, to the 33 ms frame) and the end. Not tried on
+the car yet.
+
 ### Earlier: tele9
 
 
