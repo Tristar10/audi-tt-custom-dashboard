@@ -64,6 +64,8 @@ V61=bd4cb99d71019f3503d853f389572a44ed319844ee10d5a38987f3647b9bd6f7
 V62=4e1446f14ba9a2fe751d76f07ebb1bf92806d12ba3510f9b6616de43623397e2
 # v63: v62 + settings prototype: "iPhone turn card" drop-down in map options and MENU > Settings > MMI settings
 V63=e43481032f9ef653c8e9236f8dbd1cca2a5d42e6efb19a42ac0961039676ad2b
+# v64: v63 + voice button: a short press starts Siri while CarPlay is connected (sh tt.sh voice audi = stock)
+V64=28e57d2ccf5c1be57e50911625a18abf90cda83c52c0333ec71e8692df1d5a2a
 SUP=/mnt/app/root/mu1438-cluster/cluster_supervisor.sh
 SUP_V2=9175a6deaff6acf2c4f35b61b245476ba8827e7f4b74977b48cdafc2c7c6f57c
 SUP_V3=4c37a375954a387e4938fbabcad868bb2fcc4207a97bcbe599421974e75f06bd
@@ -111,20 +113,20 @@ ro(){ sync; mount -ur /mnt/app 2>/dev/null; }
 which_jar(){
     h=$("$T" "$JAR" 2>/dev/null)
     case "$h" in
-        $V12) echo v12;; $V14) echo v14;; $V15) echo v15;; $V16) echo v16;; $V17) echo v17;; $V18) echo v18;; $V19) echo v19;; $V20) echo v20;; $V21) echo v21;; $V22) echo v22;; $V23) echo v23;; $V24) echo v24;; $V25) echo v25;; $V26) echo v26;; $V27) echo v27;; $V28) echo v28;; $V29) echo v29;; $V30) echo v30;; $V31) echo v31;; $V32) echo v32;; $V33) echo v33;; $V34) echo v34;; $V35) echo v35;; $V36) echo v36;; $V37) echo v37;; $V38) echo v38;; $V39) echo v39;; $V40) echo v40;; $V41) echo v41;; $V42) echo v42;; $V43) echo v43;; $V44) echo v44;; $V45) echo v45;; $V46) echo v46;; $V47) echo v47;; $V48) echo v48;; $V49) echo v49;; $V50) echo v50;; $V51) echo v51;; $V52) echo v52;; $V53) echo v53;; $V54) echo v54;; $V55) echo v55;; $V56) echo v56;; $V57) echo v57;; $V58) echo v58;; $V59) echo v59;; $V60) echo v60;; $V61) echo v61;; $V62) echo v62;; $V63) echo v63;; "") echo none;; *) echo "unknown ($h)";;
+        $V12) echo v12;; $V14) echo v14;; $V15) echo v15;; $V16) echo v16;; $V17) echo v17;; $V18) echo v18;; $V19) echo v19;; $V20) echo v20;; $V21) echo v21;; $V22) echo v22;; $V23) echo v23;; $V24) echo v24;; $V25) echo v25;; $V26) echo v26;; $V27) echo v27;; $V28) echo v28;; $V29) echo v29;; $V30) echo v30;; $V31) echo v31;; $V32) echo v32;; $V33) echo v33;; $V34) echo v34;; $V35) echo v35;; $V36) echo v36;; $V37) echo v37;; $V38) echo v38;; $V39) echo v39;; $V40) echo v40;; $V41) echo v41;; $V42) echo v42;; $V43) echo v43;; $V44) echo v44;; $V45) echo v45;; $V46) echo v46;; $V47) echo v47;; $V48) echo v48;; $V49) echo v49;; $V50) echo v50;; $V51) echo v51;; $V52) echo v52;; $V53) echo v53;; $V54) echo v54;; $V55) echo v55;; $V56) echo v56;; $V57) echo v57;; $V58) echo v58;; $V59) echo v59;; $V60) echo v60;; $V61) echo v61;; $V62) echo v62;; $V63) echo v63;; $V64) echo v64;; "") echo none;; *) echo "unknown ($h)";;
     esac
 }
 
 case "${1:-help}" in
 setup)
     # Run from /tmp after copying the kit there. Safe to run again for a kit update.
-    test -f /tmp/tt-zoom-v63.jar || { say 'Copy the kit files to /tmp first.'; exit 1; }
+    test -f /tmp/tt-zoom-v64.jar || { say 'Copy the kit files to /tmp first.'; exit 1; }
     rw
     mkdir -p "$K/logs"
-    for f in altscreen-sha256 tt-zoom-v63.jar stock-replay.txt catalogue.txt komo-test.txt panel-test.txt kdk-test.txt fit-test.txt win-test.txt new-test.txt map-test.txt place-test.txt; do
+    for f in altscreen-sha256 tt-zoom-v64.jar stock-replay.txt catalogue.txt komo-test.txt panel-test.txt kdk-test.txt fit-test.txt win-test.txt new-test.txt map-test.txt place-test.txt; do
         cp "/tmp/$f" "$K/$f" || { say "missing /tmp/$f"; ro; exit 1; }
     done
-    for f in tt-zoom-v12.jar tt-zoom-v14.jar tt-zoom-v15.jar tt-zoom-v16.jar tt-zoom-v17.jar tt-zoom-v18.jar tt-zoom-v19.jar tt-zoom-v20.jar tt-zoom-v21.jar tt-zoom-v22.jar tt-zoom-v23.jar tt-zoom-v24.jar tt-zoom-v25.jar tt-zoom-v26.jar tt-zoom-v27.jar tt-zoom-v28.jar tt-zoom-v29.jar tt-zoom-v30.jar tt-zoom-v31.jar tt-zoom-v32.jar tt-zoom-v33.jar tt-zoom-v34.jar tt-zoom-v35.jar tt-zoom-v36.jar tt-zoom-v37.jar tt-zoom-v42.jar tt-zoom-v43.jar tt-zoom-v44.jar tt-zoom-v50.jar tt-zoom-v51.jar tt-zoom-v52.jar tt-zoom-v53.jar tt-zoom-v54.jar tt-zoom-v55.jar tt-zoom-v56.jar tt-zoom-v57.jar tt-zoom-v58.jar tt-zoom-v59.jar tt-zoom-v60.jar tt-zoom-v61.jar tt-zoom-v62.jar reroute-replay.txt libaltscreen111-tt1.so libaltscreen111-tt2.so cluster_supervisor-v6.sh cluster_supervisor-v7.sh cluster_supervisor-v8.sh cluster_runtime-tt cluster_supervisor-v9.sh cluster_runtime-tt2 cluster_runtime-tt3 cluster_runtime-tt4 cluster_runtime-tt5 cluster_runtime-tt6; do
+    for f in tt-zoom-v12.jar tt-zoom-v14.jar tt-zoom-v15.jar tt-zoom-v16.jar tt-zoom-v17.jar tt-zoom-v18.jar tt-zoom-v19.jar tt-zoom-v20.jar tt-zoom-v21.jar tt-zoom-v22.jar tt-zoom-v23.jar tt-zoom-v24.jar tt-zoom-v25.jar tt-zoom-v26.jar tt-zoom-v27.jar tt-zoom-v28.jar tt-zoom-v29.jar tt-zoom-v30.jar tt-zoom-v31.jar tt-zoom-v32.jar tt-zoom-v33.jar tt-zoom-v34.jar tt-zoom-v35.jar tt-zoom-v36.jar tt-zoom-v37.jar tt-zoom-v42.jar tt-zoom-v43.jar tt-zoom-v44.jar tt-zoom-v50.jar tt-zoom-v51.jar tt-zoom-v52.jar tt-zoom-v53.jar tt-zoom-v54.jar tt-zoom-v55.jar tt-zoom-v56.jar tt-zoom-v57.jar tt-zoom-v58.jar tt-zoom-v59.jar tt-zoom-v60.jar tt-zoom-v61.jar tt-zoom-v62.jar tt-zoom-v63.jar reroute-replay.txt libaltscreen111-tt1.so libaltscreen111-tt2.so cluster_supervisor-v6.sh cluster_supervisor-v7.sh cluster_supervisor-v8.sh cluster_runtime-tt cluster_supervisor-v9.sh cluster_runtime-tt2 cluster_runtime-tt3 cluster_runtime-tt4 cluster_runtime-tt5 cluster_runtime-tt6; do
         test -f "/tmp/$f" && cp "/tmp/$f" "$K/$f"
     done
     # Optional panel background picture (made with scripts/mkbg.py; kept on the car, not in git).
@@ -132,14 +134,14 @@ setup)
     cp /tmp/tt.sh /mnt/app/root/tt.sh
     chmod 755 "$T" /mnt/app/root/tt.sh
     ok=1
-    "$T" $V63 "$K/tt-zoom-v63.jar" || ok=0
+    "$T" $V64 "$K/tt-zoom-v64.jar" || ok=0
     ro
     if test $ok = 1; then say 'Kit installed. From now on just type:  sh tt.sh help'
     else say 'A kit file is damaged - copy the kit again and rerun setup.'; exit 1; fi
     ;;
 use)
     v=${2:-}
-    case "$v" in v12) h=$V12;; v14) h=$V14;; v15) h=$V15;; v16) h=$V16;; v17) h=$V17;; v18) h=$V18;; v19) h=$V19;; v20) h=$V20;; v21) h=$V21;; v22) h=$V22;; v23) h=$V23;; v24) h=$V24;; v25) h=$V25;; v26) h=$V26;; v27) h=$V27;; v28) h=$V28;; v29) h=$V29;; v30) h=$V30;; v31) h=$V31;; v32) h=$V32;; v33) h=$V33;; v34) h=$V34;; v35) h=$V35;; v36) h=$V36;; v37) h=$V37;; v38) h=$V38;; v39) h=$V39;; v40) h=$V40;; v41) h=$V41;; v42) h=$V42;; v43) h=$V43;; v44) h=$V44;; v45) h=$V45;; v46) h=$V46;; v47) h=$V47;; v48) h=$V48;; v49) h=$V49;; v50) h=$V50;; v51) h=$V51;; v52) h=$V52;; v53) h=$V53;; v54) h=$V54;; v55) h=$V55;; v56) h=$V56;; v57) h=$V57;; v58) h=$V58;; v59) h=$V59;; v60) h=$V60;; v61) h=$V61;; v62) h=$V62;; v63) h=$V63;; *) say 'Usage: sh tt.sh use v63   (or v62 ... v12)'; exit 2;; esac
+    case "$v" in v12) h=$V12;; v14) h=$V14;; v15) h=$V15;; v16) h=$V16;; v17) h=$V17;; v18) h=$V18;; v19) h=$V19;; v20) h=$V20;; v21) h=$V21;; v22) h=$V22;; v23) h=$V23;; v24) h=$V24;; v25) h=$V25;; v26) h=$V26;; v27) h=$V27;; v28) h=$V28;; v29) h=$V29;; v30) h=$V30;; v31) h=$V31;; v32) h=$V32;; v33) h=$V33;; v34) h=$V34;; v35) h=$V35;; v36) h=$V36;; v37) h=$V37;; v38) h=$V38;; v39) h=$V39;; v40) h=$V40;; v41) h=$V41;; v42) h=$V42;; v43) h=$V43;; v44) h=$V44;; v45) h=$V45;; v46) h=$V46;; v47) h=$V47;; v48) h=$V48;; v49) h=$V49;; v50) h=$V50;; v51) h=$V51;; v52) h=$V52;; v53) h=$V53;; v54) h=$V54;; v55) h=$V55;; v56) h=$V56;; v57) h=$V57;; v58) h=$V58;; v59) h=$V59;; v60) h=$V60;; v61) h=$V61;; v62) h=$V62;; v63) h=$V63;; v64) h=$V64;; *) say 'Usage: sh tt.sh use v64   (or v63 ... v12)'; exit 2;; esac
     test -f "$K/tt-zoom-$v.jar" || { say "$v is not in the kit on the car."; exit 1; }
     "$T" $h "$K/tt-zoom-$v.jar" || { say "Stored $v jar is damaged."; exit 1; }
     rw
@@ -973,7 +975,7 @@ panel)
     esac
     ;;
 report)
-    say "== jar: $(which_jar)    (v63 is the current one)"
+    say "== jar: $(which_jar)    (v64 is the current one)"
     say "== layers: map 10 = $(ctxlist 10)  map+banner 89 = $(ctxlist 89)  (v37 with CarPlay: 16 60 / 20 16 60)"
     grep "layers:" /tmp/tt-rgd.log 2>/dev/null | tail -3
     h=$("$T" "$HOOK" 2>/dev/null); case "$h" in $HOOK_STOCK) say '== CarPlay hook: original';; $HOOK_H320) say '== CarPlay hook: original (h320 preset)';; $FIX_STOCK|$FIX_H320) say '== CarPlay hook: fix1 (old byte patch - replace with: sh tt.sh hookfix)';; $HOOK_TT1) say '== CarPlay hook: TT build 1 (from source: no port leak, always falls back to plain CarPlay)';; $HOOK_TT2) say "== CarPlay hook: TT build 2 (build 1 + look tests: mm $(cat /tmp/tt-hook-mm 2>/dev/null || echo 320 120), safe $(cat /tmp/tt-hook-safe 2>/dev/null || echo 520 110 400 320))";; *) say "== CarPlay hook: unknown ($h)";; esac
@@ -1084,6 +1086,15 @@ routes)
     for d in $ROUTEDIRS; do test -d "$d" && { say "== $d"; ls -l "$d" | grep route-; }; done
     test -e /tmp/tt-rec-off -o -e /mnt/app/root/tt-rec-off && say "Recorder is OFF (sh tt.sh routerec on)" || say "Recorder is on: one file per route, newest last. Replay one: sh tt.sh play route N"
     ;;
+voice)
+    # v64: steering-wheel voice button, short press. siri (default) or audi (stock). Flash marker, read on every press.
+    case "${2:-}" in
+        siri) test -e /mnt/app/root/tt-voice-audi && { rw; rm -f /mnt/app/root/tt-voice-audi; ro; }; say "Voice button: a short press starts Siri while CarPlay is connected (from the next press).";;
+        audi) rw; touch /mnt/app/root/tt-voice-audi; ro; say "Voice button: Audi voice control again (stock: hold the button for Siri).";;
+        *) test -e /mnt/app/root/tt-voice-audi && say "Voice button: Audi voice control (stock)" || say "Voice button: Siri (short press, CarPlay connected)"
+           grep -e "voice button" /tmp/tt-rgd.log | tail -10; say "Usage: sh tt.sh voice siri|audi";;
+    esac
+    ;;
 routerec)
     case "${2:-}" in
         on) rm -f /tmp/tt-rec-off; test -e /mnt/app/root/tt-rec-off && { rw; rm -f /mnt/app/root/tt-rec-off; ro; }; say "Route recorder on (from the next route).";;
@@ -1103,7 +1114,8 @@ save)
     ;;
 *)
     say 'sh tt.sh report              what is installed and what it is doing (paste this)'
-    say 'sh tt.sh use v63             switch version (v63 ... v12), then restart the MMI'
+    say 'sh tt.sh use v64             switch version (v64 ... v12), then restart the MMI'
+    say 'sh tt.sh voice siri|audi     voice button short press: Siri (default, CarPlay connected) or Audi voice control'
     say 'sh tt.sh play map|new|fit|win|kdk|panel|komo|stock  parked tests'
     say 'sh tt.sh play arrows | stop  arrow catalogue / stop playback'
     say 'sh tt.sh tostock [apply]     back to stock before a clean SD install (report only without apply)'
