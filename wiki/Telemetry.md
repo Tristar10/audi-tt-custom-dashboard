@@ -468,6 +468,23 @@ state, asyncException). Single commands: `tele beep own|own2 CLIENT CONN TONE`, 
 `tap TONE [ring]`, `release`, `ring CLIENT CONN TONE MS`, `tts TEXT`, `clients`. Shift tone with the
 connection held from 800 rpm below the shift point: `tele shiftbeep hold touchpad 120 17`.
 
+### tele37: engine power page (2026-12-01)
+
+A third page after live and Haldex (wheel roll: live -> Haldex -> power -> live, the other way
+back). User 2026-12-01: rings were "too simple", approved as a live dyno sheet. Classic: POWER and
+TORQUE now (value, unit, session peak with its rpm) on the left; on the right the session's power
+curve (ice, area faintly filled) and torque curve (sakura) over 1000-7000 rpm, best value per 400 rpm
+band, hp axis 0-400 left, Nm 0-500 right, red zone from the redline, a cursor at the rpm now with a dot
+on each value now; the gear small bottom left. Sport: both readouts in a row over the sheet (no Nm
+axis, the tach arc is there), the boost row under it. "NO TORQUE DATA" (amber) while the link is up
+without channel 30.
+
+Data: channel 30 = engine actual torque from the powertrain board (key + 1; in OBD-only mode Simos18
+DID 0x437C, about 5 Hz, sent while younger than 2 s). Power is computed on the head unit:
+hp = Nm x rpm / 7121 (rpm = channel 1 from OpenHaldex), crank power from the engine computer's torque
+model (reads high against a dyno); overrun counts as 0. Curves and peaks are sampled on every page
+and last until the MMI restarts. Slots: Classic power page 359, with the pop-up 383 (MAX 400).
+
 ### Earlier: tele9
 
 

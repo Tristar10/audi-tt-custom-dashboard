@@ -39,6 +39,20 @@ public final class TeleLayout {
     public static final int PAGE_PRESETS = 1;
     /** Haldex visualisation (tele19, after the OpenHaldex iPhone app's drivetrain card). */
     public static final int PAGE_HALDEX = 2;
+    /**
+     * Engine power (tele37, approved 2026-12-01): a live dyno sheet. Power and torque now with
+     * the session's peaks on the left; on the right the session's power and torque curves over rpm
+     * (the best seen in each 400 rpm band), drawn as the car is driven, with a cursor at the rpm now.
+     */
+    public static final int PAGE_POWER = 3;
+    /** Engine actual torque, Nm x1000 (powertrain board, key + 1; Simos18 DID 0x437C, about 5 Hz). */
+    public static final int CH_ETORQUE = 30;
+    static final int DYNO_FROM = 1000;
+    static final int DYNO_TO = 7000;
+    static final int DYNO_BIN = 400;
+    static final int DYNO_BINS = (DYNO_TO - DYNO_FROM) / DYNO_BIN + 1;
+    static final int DYNO_HP_MAX = 400;
+    static final int DYNO_NM_MAX = 500;
     public static final int BOX = 0;
     public static final int TEXT = 1;
     public static final int QUAD = 2;
@@ -310,8 +324,16 @@ public final class TeleLayout {
     private final double[] pb = new double[4];
 
     private int page;
+    // power page: the session's curves (best hp / Nm per rpm band, since the MMI started) and peaks
+    private final int[] dynoHp = new int[DYNO_BINS];
+    private final int[] dynoNm = new int[DYNO_BINS];
+    private int pkHp;
+    private int pkHpRpm;
+    private int pkNm;
+    private int pkNmRpm;
 
     public void build(int view, int page) {
+        dynoSample(); // every page: the curves fill in while the live page is on screen too
         shiftRpm = shiftForGear();
         boolean large = view == VIEW_LARGE;
         this.page = page;
@@ -513,9 +535,10 @@ public final class TeleLayout {
         }
 
         boolean hxPage = page == PAGE_HALDEX;
+        boolean pwPage = page == PAGE_POWER;
         // Red line across with a soft glow, and the notch holding the gear: two layers for depth,
         // flashing with the shift lights from the shift point.
-        if (!hxPage) {
+        if (!hxPage && !pwPage) {
         // themed: no fill (the theme's red glow shows behind the gear) except the shift flash
         quad(NOTCH_X0, LINE_Y, NOTCH_X1, LINE_Y, NOTCH_X1 - NOTCH_SLOPE, NOTCH_Y, NOTCH_X0 + NOTCH_SLOPE, NOTCH_Y,
             themed ? 0xFF4A3070 : hot ? NOTCH_HOT : NOTCH, !themed || hot);
@@ -540,7 +563,7 @@ public final class TeleLayout {
         // themed: past the shift point the gear flashes dark navy over the red glow (red on red
         // did not read)
         int gc = !link ? GREY : over && !blink ? (themed ? 0x0A1030FF : RED) : WHITE;
-        if (!hxPage)
+        if (!hxPage && !pwPage)
             gearGlyph(720, 208 + D_Y, 104, gc);
 
         // Top-left pocket, along the rising slope: the active OpenHaldex preset, its mode above it,
@@ -592,6 +615,13 @@ public final class TeleLayout {
             torqueSplit();
             hxStats(924, 232, 1058, 26, 46, true);
             gearGlyph(408, 388, 34, gc); // bottom left, under the rear share
+            return;
+        }
+        if (pwPage) {
+            // readouts left, the dyno sheet right; the gear small bottom left as on the Haldex page
+            powerReadouts(440, 232, 54, 82);
+            dynoSheet(646, 240, 1040, 398, 15, true);
+            gearGlyph(408, 388, 34, gc);
             return;
         }
         // Left of the notch: rpm, and the driver's inputs under it: accelerator (green) and brake
@@ -1024,7 +1054,11 @@ public final class TeleLayout {
             ring(720, 309, 278, 292, a0 - 0.15, a1 + 0.15, c, true);
         }
 
-        if (page == PAGE_HALDEX) {
+        if (page == PAGE_POWER) {
+            powerReadoutsRow(64, 254, 158);
+            dynoSheet(92, 212, 392, 372, 12, false);
+            boostSmall(416, link ? WHITE : GREY); // the same boost row as the live page
+        } else if (page == PAGE_HALDEX) {
             // 2026-11-25 (user's sketch): the car upright on the left with the torque share beside
             // its axles, then a column further right (the chibis are hidden on this page): the
             // lock as a segmented bar, target, steering, clutch. No gear here.
@@ -1306,6 +1340,154 @@ public final class TeleLayout {
         }
         text(cx, cy - r / 3 - 4, r * 3 / 4, true, CENTER, link ? WHITE : GREY, link ? Integer.toString(act) : "-", true);
         text(cx, cy + r / 2 + 8, 12, true, CENTER, GREY, "% LOCK", true);
+    }
+
+    // ---------------------------------------------------------------- power page (tele37)
+    private static final int DY_POWER = 0xE6F1FFFF; // ice white, like the Haldex page's car
+    private static final int DY_POWER_FILL = 0x66DBFF22; // the area under the power curve
+    private static final int DY_TORQUE = 0xFF7FB8FF; // sakura, the theme's second colour
+    private static final int DY_GRID = 0x1F2731FF;
+    private static final int DY_AXIS = 0x3A4656FF;
+
+    private int nmNow() {
+        return ok(CH_ETORQUE) ? Math.max(0, r(val[CH_ETORQUE])) : 0;
+    }
+
+    private int hpNow() {
+        return ok(CH_ETORQUE) && ok(CH_RPM) ? (int) Math.round(nmNow() * (double) r(val[CH_RPM]) / 7121.0) : 0;
+    }
+
+    /**
+     * Power = engine torque (ch 30) x rpm (ch 1) / 7121 in hp (the OpenHaldex app's formula), crank
+     * power from the engine computer's own torque figure; overrun (negative torque) counts as 0.
+     * Keeps the best hp and Nm per 400 rpm band and the peaks.
+     */
+    private void dynoSample() {
+        if (!ok(CH_ETORQUE) || !ok(CH_RPM))
+            return;
+        int rpm = r(val[CH_RPM]);
+        int nm = nmNow();
+        int hp = hpNow();
+        if (hp > pkHp) {
+            pkHp = hp;
+            pkHpRpm = rpm;
+        }
+        if (nm > pkNm) {
+            pkNm = nm;
+            pkNmRpm = rpm;
+        }
+        int b = (rpm - DYNO_FROM + DYNO_BIN / 2) / DYNO_BIN;
+        if (rpm < DYNO_FROM - DYNO_BIN / 2 || b < 0 || b >= DYNO_BINS)
+            return;
+        if (hp > dynoHp[b])
+            dynoHp[b] = hp;
+        if (nm > dynoNm[b])
+            dynoNm[b] = nm;
+    }
+
+    private static String rpmK(int rpm) {
+        int h = (rpm + 50) / 100;
+        return new StringBuffer().append(h / 10).append('.').append(h % 10).append('k').toString();
+    }
+
+    /** Classic: POWER over TORQUE, each a label, the value now, its unit and the peak with its rpm. */
+    private void powerReadouts(int x0, int y0, int vs, int rowH) {
+        boolean has = ok(CH_ETORQUE);
+        String[] lab = { "POWER", "TORQUE" };
+        String[] unit = { "hp", "Nm" };
+        int[] v = { hpNow(), nmNow() };
+        int[] pk = { pkHp, pkNm };
+        int[] pr = { pkHpRpm, pkNmRpm };
+        int[] col = { DY_POWER, DY_TORQUE };
+        for (int k = 0; k < 2; k++) {
+            int y = y0 + k * (rowH + 8);
+            String vt = has ? Integer.toString(v[k]) : "-";
+            box(x0, y + 3, 3, 11, col[k], true);
+            text(x0 + 10, y, 13, true, LEFT, GREY, lab[k], true);
+            text(x0 + 6, y + 14, vs, false, LEFT, has ? WHITE : GREY, vt, true);
+            text(x0 + 6 + (int) (vt.length() * vs * 0.56) + 6, y + 14 + vs - 25, 18, false, LEFT, GREY, unit[k], true);
+            text(x0 + 10, y + 14 + vs + 2, 12, true, LEFT, pk[k] > 0 ? col[k] : GREY,
+                pk[k] > 0 ? new StringBuffer("PEAK ").append(pk[k]).append(" @ ").append(rpmK(pr[k])).toString() : "PEAK -",
+                true);
+        }
+        text(x0 + 10, y0 + 2 * (rowH + 8) + 2, 13, true, LEFT, AMBER, "NO TORQUE DATA", link && !has);
+    }
+
+    /** Sport: POWER and TORQUE side by side over the chart. */
+    private void powerReadoutsRow(int x0, int y0, int colW) {
+        boolean has = ok(CH_ETORQUE);
+        String[] lab = { "POWER", "TORQUE" };
+        String[] unit = { "hp", "Nm" };
+        int[] v = { hpNow(), nmNow() };
+        int[] pk = { pkHp, pkNm };
+        int[] pr = { pkHpRpm, pkNmRpm };
+        int[] col = { DY_POWER, DY_TORQUE };
+        for (int k = 0; k < 2; k++) {
+            int x = x0 + 30 + k * colW;
+            int y = 112;
+            box(x, y + 3, 3, 10, col[k], true);
+            text(x + 9, y, 12, true, LEFT, GREY, lab[k], true);
+            String vt = has ? Integer.toString(v[k]) : "-";
+            text(x + 6, y + 14, 40, false, LEFT, has ? WHITE : GREY, vt, true);
+            text(x + 6 + (int) (vt.length() * 40 * 0.56) + 5, y + 34, 15, false, LEFT, GREY, unit[k], true);
+            text(x + 9, y + 60, 11, true, LEFT, pk[k] > 0 ? col[k] : GREY,
+                pk[k] > 0 ? new StringBuffer("PEAK ").append(pk[k]).append(" @ ").append(rpmK(pr[k])).toString() : "PEAK -",
+                true);
+        }
+        text(x0 + 30, 188, 12, true, LEFT, AMBER, "NO TORQUE DATA", link && !has);
+    }
+
+    /**
+     * The dyno sheet in (x0, y0)-(x1, y1): grid every 1000 rpm and quarter of scale, hp on the left
+     * axis (0-400), Nm on the right (0-500), the red zone from the redline, the session's power curve
+     * (ice, the area under it faintly filled) and torque curve (sakura), and a cursor at the rpm now
+     * with a dot on each curve's value now.
+     */
+    private void dynoSheet(int x0, int y0, int x1, int y1, int ls, boolean nmAxis) {
+        int w = x1 - x0;
+        int h = y1 - y0;
+        // red zone and grid
+        int xr = x0 + (int) ((long) w * (Math.min(redlineRpm, DYNO_TO) - DYNO_FROM) / (DYNO_TO - DYNO_FROM));
+        box(xr, y0, x1 - xr, h, 0x3A0E10A0, true);
+        for (int k = DYNO_FROM; k <= DYNO_TO; k += 1000) {
+            int x = x0 + (int) ((long) w * (k - DYNO_FROM) / (DYNO_TO - DYNO_FROM));
+            box(x, y0, 1, h, k == DYNO_FROM ? DY_AXIS : DY_GRID, true);
+            text(x, y1 + 5, ls, false, CENTER, k >= redlineRpm ? RED : GREY, Integer.toString(k / 1000), true);
+        }
+        for (int q = 1; q <= 4; q++) {
+            int y = y1 - h * q / 4;
+            box(x0, y, w, 1, DY_GRID, true);
+            text(x0 - 6, y - ls / 2, ls, false, RIGHT, GREY, Integer.toString(DYNO_HP_MAX * q / 4), true);
+            text(x1 + 6, y - ls / 2, ls, false, LEFT, 0xB06A8CFF, Integer.toString(DYNO_NM_MAX * q / 4), nmAxis);
+        }
+        box(x0, y1, w, 1, DY_AXIS, true);
+        text(x1 + 8, y1 + 5, ls - 2, true, LEFT, 0x5A6672FF, "x1000", nmAxis); // rpm, after the 7
+        // curves: one segment per band to the next, only where both bands have been driven
+        for (int pass = 0; pass < 3; pass++) {
+            for (int b = 0; b + 1 < DYNO_BINS; b++) {
+                int[] d = pass == 2 ? dynoNm : dynoHp;
+                int max = pass == 2 ? DYNO_NM_MAX : DYNO_HP_MAX;
+                boolean on = d[b] > 0 && d[b + 1] > 0;
+                int ax = x0 + w * b / (DYNO_BINS - 1);
+                int bx = x0 + w * (b + 1) / (DYNO_BINS - 1);
+                int ay = y1 - (int) ((long) h * Math.min(d[b], max) / max);
+                int by = y1 - (int) ((long) h * Math.min(d[b + 1], max) / max);
+                if (pass == 0)
+                    quad(ax, ay, bx, by, bx, y1, ax, y1, DY_POWER_FILL, on);
+                else
+                    thick(ax, ay, bx, by, 3, pass == 1 ? DY_POWER : DY_TORQUE, on);
+            }
+        }
+        // cursor at the rpm now, a dot on each curve's value now
+        int rpm = ok(CH_RPM) ? r(val[CH_RPM]) : 0;
+        boolean cur = link && rpm >= DYNO_FROM && rpm <= DYNO_TO;
+        int cx = x0 + (int) ((long) w * (Math.max(DYNO_FROM, Math.min(DYNO_TO, rpm)) - DYNO_FROM) / (DYNO_TO - DYNO_FROM));
+        box(cx, y0 - 4, 1, h + 4, 0xFFFFFF55, cur);
+        boolean has = ok(CH_ETORQUE);
+        int hy = y1 - (int) ((long) h * Math.min(hpNow(), DYNO_HP_MAX) / DYNO_HP_MAX);
+        int ty = y1 - (int) ((long) h * Math.min(nmNow(), DYNO_NM_MAX) / DYNO_NM_MAX);
+        icon(cx - 8, ty - 8, 16, TeleIcons.DOT, DY_TORQUE, cur && has);
+        icon(cx - 8, hy - 8, 16, TeleIcons.DOT, DY_POWER, cur && has);
     }
 
     /** Ring segment between radii from angle a0 to a1 (degrees, counter-clockwise from the right). */

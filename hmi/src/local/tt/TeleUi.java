@@ -124,9 +124,16 @@ public final class TeleUi {
             return;
         }
         if (!open) {
-            // pop-up closed: roll changes the page (live view <-> Haldex page)
+            // pop-up closed: roll changes the page: live -> Haldex -> power -> live (up goes back)
             if (act == UP || act == DOWN) {
-                page = page == TeleLayout.PAGE_HALDEX ? TeleLayout.PAGE_LIVE : TeleLayout.PAGE_HALDEX;
+                int[] order = { TeleLayout.PAGE_LIVE, TeleLayout.PAGE_HALDEX, TeleLayout.PAGE_POWER };
+                int at = 0;
+                for (int i = 0; i < order.length; i++) {
+                    if (order[i] == page) {
+                        at = i;
+                    }
+                }
+                page = order[(at + (act == DOWN ? 1 : order.length - 1)) % order.length];
             }
             return;
         }
