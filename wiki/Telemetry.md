@@ -468,6 +468,11 @@ state, asyncException). Single commands: `tele beep own|own2 CLIENT CONN TONE`, 
 `tap TONE [ring]`, `release`, `ring CLIENT CONN TONE MS`, `tts TEXT`, `clients`. Shift tone with the
 connection held from 800 rpm below the shift point: `tele shiftbeep hold touchpad 120 17`.
 
+**tele38 (2026-12-02): navigation did not start with tele36/37.** The only stock class those two
+added was the version-49 `WavePlayerMaster$DSIWavePlayerListenerImpl` (the wave player answer log);
+replacing a version-49 class also hung navigation in v5 (map Context). tele38 = tele37 without that
+override (`patchWaveSpy` off); the sound lab works the same, only the native answers are not logged.
+
 ### tele37: engine power page (2026-12-01)
 
 A third page after live and Haldex (wheel roll: live -> Haldex -> power -> live, the other way

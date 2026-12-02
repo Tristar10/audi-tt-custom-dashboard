@@ -522,7 +522,8 @@ public final class PatchZoom implements Opcodes {
         patchScreenFactory(args[0], args[2]);
         patchOptionDrawers(args[0], args[2]);
         patchVoiceKey(args[0], args[2]);
-        patchWaveSpy(args[0], args[2]);
+        // patchWaveSpy (tele36) is off since tele38: overriding that version-49 class stopped
+        // navigation from starting on the car (2026-12-02), like the map Context override in v5.
         patchSpy(args[0], args[2], "de/audi/tghu/navi/app/cluster/KOMOService", new String[][] {
             { "setRouteInfo", "([Lorg/dsi/ifc/komoview/RouteInfoElement;)V", "komoInfo" },
             { "setRouteInfoElement", "(Lorg/dsi/ifc/komoview/RouteInfoElement;)V", "komoElem" },

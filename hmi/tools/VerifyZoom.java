@@ -36,8 +36,7 @@ public final class VerifyZoom {
             "de/audi/tghu/navi/app/cluster/KOMOService.class",
             "de/audi/atip/hmi/view/AbstractScreenFactory.class",
             "de/audi/tghu/fwhmi/evo/HMIRegistryEvo.class",
-            "de/audi/app/sdsmanager/SDSHMIListener.class",
-            "de/audi/tghu/waveplayer/WavePlayerMaster$DSIWavePlayerListenerImpl.class"
+            "de/audi/app/sdsmanager/SDSHMIListener.class"
         };
         // every class of ours as well, so a new one cannot slip past (v59)
         java.util.List<String> all = new java.util.ArrayList<>(java.util.Arrays.asList(classes));
