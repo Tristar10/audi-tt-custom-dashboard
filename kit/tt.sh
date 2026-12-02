@@ -550,7 +550,7 @@ tele)
                 cat /tmp/tt-sounds.txt | head -60; say "$(wc -l < /tmp/tt-sounds.txt) files";;
         ui) case "${3:-}" in
                open|up|down|press|back|close) echo "$3" > /tmp/tt-tele-ui; say "Control: $3";;
-               page) echo page > /tmp/tt-tele-ui; say 'Page: live view <-> Haldex page';;
+               page) echo page > /tmp/tt-tele-ui; say 'Next page: live -> Haldex -> power';;
                map) case "${4:-}" in
                       "") say 'Usage: sh tt.sh tele ui map "CODE EVENT ACTION" ...   (EVENT pressed|turned|long; ACTION open|up|down|press|back)'; exit 2;;
                       *) shift 3; : > /tmp/tt-tele-keymap; for l in "$@"; do echo "$l" >> /tmp/tt-tele-keymap; done; say "Key map (RAM):"; cat /tmp/tt-tele-keymap;; esac;;
