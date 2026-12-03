@@ -63,6 +63,8 @@ public final class TeleSound implements HMIAudioServiceListener, WavePlayerListe
     private static long tTap;
     private static long stopRingAt;
     private static boolean tonePlayed;
+    /** tele39: a ringtone repeating on the held connection (the shift sound), until loopStop. */
+    private static boolean looping;
     private static String what = "-";
     private static RingTonePlayer sys;
     private static RingTonePlayer ring;
@@ -152,7 +154,64 @@ public final class TeleSound implements HMIAudioServiceListener, WavePlayerListe
             .append(what).toString();
     }
 
+    /**
+     * tele39 shift sound: the ringtone TONE (a WAV in /mnt/app/hb/ringtones, see tt.sh tele shiftsound)
+     * repeating on the held connection. Null while the connection is not faded in yet (try again next
+     * frame), else a line for the log.
+     */
+    static String loopStart(int tone) {
+        synchronized (LOCK) {
+            if (mode != HOLD || phase != 2 || looping) {
+                return null;
+            }
+            looping = true;
+            tTap = System.currentTimeMillis();
+            aTone = tone;
+            stopRingAt = 0;
+        }
+        RingTonePlayer p = player(true);
+        if (p == null) {
+            synchronized (LOCK) {
+                looping = false;
+            }
+            return "tele sound loop: no wave player";
+        }
+        p.playTone(RingTonePlayer.PLAY_REPEATEDLY, tone);
+        return new StringBuffer("tele sound loop: ringtone ").append(tone).append(" repeating on ").append(what).toString();
+    }
+
+    static boolean looping() {
+        synchronized (LOCK) {
+            return looping;
+        }
+    }
+
+    static String loopStop() {
+        RingTonePlayer p;
+        long dt;
+        synchronized (LOCK) {
+            if (!looping) {
+                return null;
+            }
+            looping = false;
+            p = ring;
+            dt = System.currentTimeMillis() - tTap;
+        }
+        try {
+            if (p != null) {
+                p.abort();
+            }
+        } catch (Throwable e) {
+            return new StringBuffer("tele sound loop: stop failed ").append(String.valueOf(e)).toString();
+        }
+        return new StringBuffer("tele sound loop: stopped after ").append(dt).append(" ms").toString();
+    }
+
     static String release(String why) {
+        String ls = loopStop();
+        if (ls != null) {
+            RgdBus.note(ls);
+        }
         HMIAudioService s;
         int conn;
         String w;
@@ -238,7 +297,7 @@ public final class TeleSound implements HMIAudioServiceListener, WavePlayerListe
                 long dt = now - t0;
                 if (phase == 1 && dt > 5000L) {
                     msg = "no fade-in within 5 s";
-                } else if (mode == HOLD && dt > 30000L) {
+                } else if (mode == HOLD && dt > 30000L && !looping) {
                     msg = "held 30 s (limit)";
                 } else if (mode != HOLD && phase == 2 && now - tFade > 6000L) {
                     msg = tonePlayed ? "tone did not end within 6 s" : "tone never started within 6 s";

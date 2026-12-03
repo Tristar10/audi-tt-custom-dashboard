@@ -473,6 +473,24 @@ added was the version-49 `WavePlayerMaster$DSIWavePlayerListenerImpl` (the wave 
 replacing a version-49 class also hung navigation in v5 (map Context). tele38 = tele37 without that
 override (`patchWaveSpy` off); the sound lab works the same, only the native answers are not logged.
 
+### tele39: shift sound (2026-12-02)
+
+Car results with tele38: the navigation beep and our own connection (lab 1-9) are heard; the stock
+tones cannot be changed (generated natively; the touchpad/TTS WAVs are inside stage2.ifs) and each
+connection has its own fixed volume. The head unit has no local sound device (no /dev/snd; audio is
+mixed on the audio processor), so QNX `wave` cannot play. What does play a WAV file: the ringtone
+player (WavePlayer.getRingTonePlayer) on audio connection 87 (the phone's ringtone-list preview),
+client 5 or touchpad; with the connection held, a ringtone starts 190-530 ms after the request.
+
+So the user's own sound (a 22050 Hz mono 16-bit WAV, kept out of git, shipped as the kit's
+`shift.wav`) replaces ringtone slot 10 (`/mnt/app/hb/ringtones/10-Bells.wav`, ringtone id 9; the
+original is kept as `/mnt/app/root/tt/ringtone-10-Bells.wav`): `sh tt.sh tele shiftsound install`,
+`... restore`. `sh tt.sh tele shiftbeep loop 5 87 9` (and `... save` to keep it on flash in
+`/mnt/app/root/tt/tele-shiftbeep`): the connection is faded in from 800 rpm below the first red shift
+light (`TeleLayout.redRpm`: Classic shift point - 400, Sport - 360), the sound repeats
+(PLAY_REPEATEDLY) from the first red light through the flashing and the limiter, and stops 100 rpm
+below it; the connection is released 1100 rpm below, and the loop stops whenever the view is off.
+
 ### tele37: engine power page (2026-12-01)
 
 A third page after live and Haldex (wheel roll: live -> Haldex -> power -> live, the other way

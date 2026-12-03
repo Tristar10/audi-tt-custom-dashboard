@@ -540,11 +540,31 @@ tele)
                done
                grep "tele beep" /tmp/tt-rgd.log | tail -24;;
         shiftbeep) case "${3:-}" in
-               off) rm -f /tmp/tt-tele-shiftbeep; say 'Shift tone off.';;
-               ""|-h) say 'Usage: sh tt.sh tele shiftbeep N [system|ring] | navi CONN TONE | own CLIENT CONN TONE | hold CLIENT CONN TONE | off'
+               off) rm -f /tmp/tt-tele-shiftbeep; test -f $K/tele-shiftbeep && { rw; rm -f $K/tele-shiftbeep; ro; }; say 'Shift tone off (also at the next start).';;
+               save) test -f /tmp/tt-tele-shiftbeep || { say 'Set one first: sh tt.sh tele shiftbeep loop 5 87 9'; exit 1; }
+                     rw; cp /tmp/tt-tele-shiftbeep $K/tele-shiftbeep; ro; say "Shift tone kept at every start: $(cat $K/tele-shiftbeep)";;
+               ""|-h) say 'Usage: sh tt.sh tele shiftbeep loop [CLIENT CONN RINGTONE] | N [system|ring] | navi CONN TONE | own CLIENT CONN TONE | hold CLIENT CONN TONE | save | off'
+                      say '   loop (tele39): your shift sound (sh tt.sh tele shiftsound install) repeats while the shift lights are red; default loop 5 87 9'
                       say '   plays it each time rpm rises past the shift point; hold = connection faded in from 800 rpm below (no set-up delay)'; exit 2;;
                *) a=$3; shift 3; r="$*"; case "$a" in [0-9]*|default) r=${r:-system};; esac
                   echo "$a $r" > /tmp/tt-tele-shiftbeep; say "Shift tone: $a $r at the shift point. Off: sh tt.sh tele shiftbeep off";; esac;;
+        shiftsound) # tele39: the user's shift sound replaces ringtone slot 10 (Bells, ringtone id 9); the original is kept in $K
+               RT=/mnt/app/hb/ringtones/10-Bells.wav; BK=$K/ringtone-10-Bells.wav
+               case "${3:-}" in
+               install) f=${4:-/tmp/shift.wav}
+                     test -f "$f" || { say "No $f - copy the kit's shift.wav to /tmp first."; exit 1; }
+                     dd if="$f" bs=4 count=1 2>/dev/null | grep -q RIFF || { say "$f is not a WAV file."; exit 1; }
+                     test -f $RT || { say "$RT not found (ls /mnt/app/hb/ringtones)"; exit 1; }
+                     rw
+                     test -f $BK || cp $RT $BK || { ro; say 'Backup failed, nothing changed.'; exit 1; }
+                     cp "$f" $RT && sync; ro
+                     say "Shift sound installed in ringtone slot 10 (Bells). Original kept: $BK"
+                     say 'Hear it: sh tt.sh tele beep ring 5 87 9 3000   Use it: sh tt.sh tele shiftbeep loop 5 87 9 ; sh tt.sh tele shiftbeep save';;
+               restore) test -f $BK || { say 'No backup - the original Bells ringtone was never replaced.'; exit 1; }
+                     rw; cp $BK $RT && sync && rm -f $BK; ro; say 'Original Bells ringtone restored.';;
+               *) say 'Usage: sh tt.sh tele shiftsound install [FILE.wav] | restore   (ringtone slot 10 Bells; default FILE /tmp/shift.wav)'
+                  ls -l $RT $BK 2>/dev/null; exit 2;;
+               esac;;
         sounds) say 'Sound files on the head unit (also saved to /tmp/tt-sounds.txt):'
                 find /mnt /eso /fs -type f \( -name '*.wav' -o -name '*.WAV' -o -name '*.pcm' -o -name '*.mp3' -o -name '*.ogg' \) > /tmp/tt-sounds.txt 2>/dev/null
                 cat /tmp/tt-sounds.txt | head -60; say "$(wc -l < /tmp/tt-sounds.txt) files";;
@@ -671,7 +691,7 @@ tele)
                on) rw; touch $K/tele-on; ro; say 'Autocross view on at every MMI start.';;
                off) rw; rm -f $K/tele-on; ro; say 'Autocross view no longer on at start.';;
                *) say 'Usage: sh tt.sh tele boot on | off'; exit 2;; esac;;
-        *) say 'Usage: sh tt.sh tele on | off | demo on|off | ui open|up|down|press|back|page | glide on|off|boot | pictures | theme on|off|boot|install | selftest | check | stats [N] | shadows on|off|boot-off | shift [RPM1 RPM2 ...|save|off] | keys trace|toggle N|save N | beep N|navi C T|own CL C T|hold CL C|tap T|release|ring|tts T | beeps | soundlab | shiftbeep N|navi C T|own CL C T|hold CL C T|off | sounds | probe on|img|off | rot deg|-deg|rad|-rad|off | boot on|off'
+        *) say 'Usage: sh tt.sh tele on | off | demo on|off | ui open|up|down|press|back|page | glide on|off|boot | pictures | theme on|off|boot|install | selftest | check | stats [N] | shadows on|off|boot-off | shift [RPM1 RPM2 ...|save|off] | keys trace|toggle N|save N | beep N|navi C T|own CL C T|hold CL C|tap T|release|ring|tts T | beeps | soundlab | shiftbeep loop CL C R|N|navi C T|own CL C T|hold CL C T|save|off | shiftsound install|restore | sounds | probe on|img|off | rot deg|-deg|rad|-rad|off | boot on|off'
            say "   now: $(test -e /tmp/tt-tele-on && echo on || (test -e $K/tele-on && ! test -e /tmp/tt-tele-off && echo on || echo off)), demo $(test -e /tmp/tt-tele-demo && echo on || echo off), probe $(cat /tmp/tt-tele-probe 2>/dev/null || echo off), tilt $(cat /tmp/tt-tele-rot 2>/dev/null || echo -deg)"
            exit 2;;
     esac

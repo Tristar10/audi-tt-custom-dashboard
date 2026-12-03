@@ -118,6 +118,8 @@ public final class TeleView implements Runnable {
     private static final File BEEP_FILE = new File("/tmp/tt-tele-beep");
     private static final File SHIFTBEEP_FILE = new File("/tmp/tt-tele-shiftbeep");
     private static volatile String shiftBeep;
+    /** tele39: the shift tone kept on flash (sh tt.sh tele shiftbeep ... save), used when RAM has none. */
+    private static final File SHIFTBEEP_FLASH = new File("/mnt/app/root/tt/tele-shiftbeep");
     private static boolean beepArmed = true;
     /** Above the turn panel's 225, so the autocross view covers it. */
     private static final int VIEWPORT_INDEX = 228;
@@ -243,6 +245,12 @@ public final class TeleView implements Runnable {
                     last = null;
                 }
                 boolean show = on && mapNow;
+                if (!show) {
+                    String ls = TeleSound.loopStop(); // no shift sound while the view is off
+                    if (ls != null) {
+                        RgdBus.note(ls);
+                    }
+                }
                 TeleFrame f;
                 if (show) {
                     for (int i = 0; i < TeleLayout.CHANNELS; i++) {
@@ -1368,7 +1376,8 @@ public final class TeleView implements Runnable {
             BEEP_FILE.delete();
             RgdBus.note(beepCmd(bl));
         }
-        shiftBeep = readLine(SHIFTBEEP_FILE);
+        String sbl = readLine(SHIFTBEEP_FILE);
+        shiftBeep = sbl != null ? sbl : readLine(SHIFTBEEP_FLASH);
         String sh = readLine(SHIFT_RAM);
         if (sh == null) {
             sh = readLine(SHIFT_FLASH);
@@ -1481,6 +1490,45 @@ public final class TeleView implements Runnable {
             return;
         }
         int rpm = layout.link && layout.has[TeleLayout.CH_RPM] ? (layout.val[TeleLayout.CH_RPM] + 500) / 1000 : 0;
+        if (sb.startsWith("loop")) {
+            // tele39 (user 2026-12-02): the shift sound (a ringtone slot holding the user's WAV)
+            // repeats for as long as the shift lights show red: from the first red light through the
+            // flashing and the limiter, until the revs drop 100 rpm below it. The ringtone connection
+            // is faded in from 800 rpm below (a ringtone then starts in about 0.3 s instead of ~1 s)
+            // and released 1100 rpm below.
+            java.util.StringTokenizer t = new java.util.StringTokenizer(sb);
+            t.nextToken();
+            int cl;
+            int conn = 87;
+            int tone = 9;
+            try {
+                cl = TeleSound.client(t.hasMoreTokens() ? t.nextToken() : "5");
+                conn = t.hasMoreTokens() ? Integer.parseInt(t.nextToken()) : conn;
+                tone = t.hasMoreTokens() ? Integer.parseInt(t.nextToken()) : tone;
+            } catch (NumberFormatException e) {
+                return;
+            }
+            int red = layout.redRpm;
+            boolean held = TeleSound.held(cl, conn);
+            boolean loop = TeleSound.looping();
+            if (!held && rpm > 0 && rpm >= red - 800) {
+                RgdBus.note(new StringBuffer("tele shift sound: hold at ").append(rpm).append(" rpm: ")
+                    .append(TeleSound.hold(cl, conn)).toString());
+            } else if (held && !loop && rpm < red - 1100) {
+                RgdBus.note(TeleSound.release("below the shift lights"));
+            }
+            if (!loop && rpm > 0 && rpm >= red) {
+                String r = TeleSound.loopStart(tone);
+                if (r != null) {
+                    RgdBus.note(new StringBuffer("tele shift sound at ").append(rpm).append(" rpm (red from ").append(red)
+                        .append("): ").append(r).toString());
+                }
+            } else if (loop && rpm < red - 100) {
+                RgdBus.note(new StringBuffer("tele shift sound off at ").append(rpm).append(" rpm: ")
+                    .append(TeleSound.loopStop()).toString());
+            }
+            return;
+        }
         if (sb.startsWith("hold")) {
             java.util.StringTokenizer t = new java.util.StringTokenizer(sb);
             t.nextToken();

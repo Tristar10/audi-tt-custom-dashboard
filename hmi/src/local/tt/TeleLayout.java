@@ -324,6 +324,12 @@ public final class TeleLayout {
     private final double[] pb = new double[4];
 
     private int page;
+    /**
+     * The rpm at which the shift lights turn red (tele39 shift sound starts here): Classic's first red
+     * light (the 5th of 6 per side, LED_STEP apart), Sport's first red arc segment (the 8th of 10, 120
+     * rpm apart). Set by build for the view on screen.
+     */
+    public int redRpm = 6100;
     // power page: the session's curves (best hp / Nm per rpm band, since the MMI started) and peaks
     private final int[] dynoHp = new int[DYNO_BINS];
     private final int[] dynoNm = new int[DYNO_BINS];
@@ -335,6 +341,7 @@ public final class TeleLayout {
     public void build(int view, int page) {
         dynoSample(); // every page: the curves fill in while the live page is on screen too
         shiftRpm = shiftForGear();
+        redRpm = view == VIEW_LARGE ? shiftRpm - (LEDS_SIDE - 4) * LED_STEP : shiftRpm - 3 * 120;
         boolean large = view == VIEW_LARGE;
         this.page = page;
         count = 0;
