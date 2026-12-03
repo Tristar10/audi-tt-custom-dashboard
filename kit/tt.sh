@@ -541,15 +541,15 @@ tele)
                grep "tele beep" /tmp/tt-rgd.log | tail -24;;
         shiftbeep) case "${3:-}" in
                off) rm -f /tmp/tt-tele-shiftbeep; test -f $K/tele-shiftbeep && { rw; rm -f $K/tele-shiftbeep; ro; }; say 'Shift tone off (also at the next start).';;
-               save) test -f /tmp/tt-tele-shiftbeep || { say 'Set one first: sh tt.sh tele shiftbeep loop 5 87 9'; exit 1; }
+               save) test -f /tmp/tt-tele-shiftbeep || { say 'Set one first: sh tt.sh tele shiftbeep loop'; exit 1; }
                      rw; cp /tmp/tt-tele-shiftbeep $K/tele-shiftbeep; ro; say "Shift tone kept at every start: $(cat $K/tele-shiftbeep)";;
-               ""|-h) say 'Usage: sh tt.sh tele shiftbeep loop [CLIENT CONN RINGTONE] | N [system|ring] | navi CONN TONE | own CLIENT CONN TONE | hold CLIENT CONN TONE | save | off'
-                      say '   loop (tele39): your shift sound (sh tt.sh tele shiftsound install) repeats while the shift lights are red; default loop 5 87 9'
+               ""|-h) say 'Usage: sh tt.sh tele shiftbeep loop [CLIENT CONN RINGTONE RPM] | N [system|ring] | navi CONN TONE | own CLIENT CONN TONE | hold CLIENT CONN TONE | save | off'
+                      say '   loop (tele40): your shift sound (sh tt.sh tele shiftsound install) repeats from 6200 rpm until 100 rpm below; held open in Tiptronic + Dynamic; default loop 5 87 8 6200'
                       say '   plays it each time rpm rises past the shift point; hold = connection faded in from 800 rpm below (no set-up delay)'; exit 2;;
                *) a=$3; shift 3; r="$*"; case "$a" in [0-9]*|default) r=${r:-system};; esac
                   echo "$a $r" > /tmp/tt-tele-shiftbeep; say "Shift tone: $a $r at the shift point. Off: sh tt.sh tele shiftbeep off";; esac;;
-        shiftsound) # tele39: the user's shift sound replaces ringtone slot 10 (Bells, ringtone id 9); the original is kept in $K
-               RT=/mnt/app/hb/ringtones/10-Bells.wav; BK=$K/ringtone-10-Bells.wav
+        shiftsound) # tele40: the user's shift sound replaces ringtone slot 9 (Kalimba, ringtone id 8; id 9 Bells never plays); the original is kept in $K
+               RT=/mnt/app/hb/ringtones/09-Kalimba.wav; BK=$K/ringtone-09-Kalimba.wav
                case "${3:-}" in
                install) f=${4:-/tmp/shift.wav}
                      test -f "$f" || { say "No $f - copy the kit's shift.wav to /tmp first."; exit 1; }
@@ -558,11 +558,11 @@ tele)
                      rw
                      test -f $BK || cp $RT $BK || { ro; say 'Backup failed, nothing changed.'; exit 1; }
                      cp "$f" $RT && sync; ro
-                     say "Shift sound installed in ringtone slot 10 (Bells). Original kept: $BK"
-                     say 'Hear it: sh tt.sh tele beep ring 5 87 9 3000   Use it: sh tt.sh tele shiftbeep loop 5 87 9 ; sh tt.sh tele shiftbeep save';;
-               restore) test -f $BK || { say 'No backup - the original Bells ringtone was never replaced.'; exit 1; }
-                     rw; cp $BK $RT && sync && rm -f $BK; ro; say 'Original Bells ringtone restored.';;
-               *) say 'Usage: sh tt.sh tele shiftsound install [FILE.wav] | restore   (ringtone slot 10 Bells; default FILE /tmp/shift.wav)'
+                     say "Shift sound installed in ringtone slot 9 (Kalimba). Original kept: $BK"
+                     say 'Hear it: sh tt.sh tele beep ring 5 87 8 3000   Use it: sh tt.sh tele shiftbeep loop ; sh tt.sh tele shiftbeep save';;
+               restore) test -f $BK || { say 'No backup - the original Kalimba ringtone was never replaced.'; exit 1; }
+                     rw; cp $BK $RT && sync && rm -f $BK; ro; say 'Original Kalimba ringtone restored.';;
+               *) say 'Usage: sh tt.sh tele shiftsound install [FILE.wav] | restore   (ringtone slot 9 Kalimba; default FILE /tmp/shift.wav)'
                   ls -l $RT $BK 2>/dev/null; exit 2;;
                esac;;
         sounds) say 'Sound files on the head unit (also saved to /tmp/tt-sounds.txt):'

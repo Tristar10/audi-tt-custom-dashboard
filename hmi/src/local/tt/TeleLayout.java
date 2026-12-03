@@ -93,10 +93,10 @@ public final class TeleLayout {
     static final int BLOOM_CY = 282;
     static final int BLOOM_RX = 290;
     static final int BLOOM_RY = 236;
-    static final int BLOOM_FROM = 4500;
+    static final int BLOOM_FROM = 5000; // tele40: everything starts at LIGHTS_FROM
     /** The bright layer inside the dark one (user: the Viper goes from dark to bright red). */
     public static final int SP_BLOOM_HOT = 7;
-    static final int BLOOM_HOT_FROM = 5300;
+    static final int BLOOM_HOT_FROM = 5500;
     /** Picture sizes on the screen (the files on the car are exactly these). */
     public static final int CAR_UP_W = 128;
     public static final int CAR_UP_H = 264;
@@ -227,6 +227,11 @@ public final class TeleLayout {
     // middle, LED_STEP rpm apart up to the shift point.
     private static final int LEDS_SIDE = 6;
     private static final int LED_STEP = 200;
+    /**
+     * tele40 (user 2026-12-03): the shift lights (Classic), the arc (Sport), the strip's warm colour
+     * and the bloom all start at 5000 rpm, the lights spread evenly from here to the gear's shift point.
+     */
+    static final int LIGHTS_FROM = 5000;
     // Red line and the notch holding the gear.
     private static final int LINE_Y = 200 + D_Y;
     private static final int NOTCH_X0 = 596;
@@ -341,7 +346,7 @@ public final class TeleLayout {
     public void build(int view, int page) {
         dynoSample(); // every page: the curves fill in while the live page is on screen too
         shiftRpm = shiftForGear();
-        redRpm = view == VIEW_LARGE ? shiftRpm - (LEDS_SIDE - 4) * LED_STEP : shiftRpm - 3 * 120;
+        redRpm = view == VIEW_LARGE ? lightOn(4, LEDS_SIDE) : lightOn(7, 10);
         boolean large = view == VIEW_LARGE;
         this.page = page;
         count = 0;
@@ -409,7 +414,7 @@ public final class TeleLayout {
         int sk = 8;
         for (int side = 0; side < 2; side++) {
             for (int i = 0; i < LEDS_SIDE; i++) {
-                int on = shiftRpm - (LEDS_SIDE - i) * LED_STEP;
+                int on = lightOn(i, LEDS_SIDE);
                 boolean lit = link && (over ? blink : rpm >= on);
                 int c = !lit ? GLASS_OFF : over ? RED : i < 2 ? MINT : i < 4 ? COBALT_LT : RED;
                 int x0 = side == 0 ? lx0 + i * (lw + lgap) : lx1 - lw - i * (lw + lgap);
@@ -857,19 +862,26 @@ public final class TeleLayout {
     /** The lit strip's one colour at this rpm, in four steps (few node colours on the car). */
     private int stripColourAt(int rpmNow) {
         // ice -> sakura in four steps (few node colours on the car); red from the shift point
-        int from = shiftRpm - 2500;
+        int from = LIGHTS_FROM;
         if (rpmNow <= from)
             return ICE;
-        int step = Math.min(3, (rpmNow - from) * 4 / 2500);
+        int span = Math.max(1, shiftRpm - from);
+        int step = Math.min(3, (rpmNow - from) * 4 / span);
         return mix(ICE, SAKURA, step / 3f);
     }
 
     /** The scheme's lit colour at an rpm: ice white, warming to sakura pink over 2500 rpm before shift. */
     static int iceSakura(int rpmAt, int shift) {
-        int from = shift - 2500;
+        int from = LIGHTS_FROM;
         if (rpmAt <= from)
             return ICE;
-        return mix(ICE, SAKURA, Math.min(1f, (rpmAt - from) / 2500f));
+        return mix(ICE, SAKURA, Math.min(1f, (rpmAt - from) / (float) Math.max(1, shift - from)));
+    }
+
+    /** tele40: the rpm light i of n comes on: the first at LIGHTS_FROM, evenly up to the shift point. */
+    private int lightOn(int i, int n) {
+        int span = Math.max(n, shiftRpm - LIGHTS_FROM);
+        return LIGHTS_FROM + i * span / n;
     }
 
 
@@ -1052,7 +1064,7 @@ public final class TeleLayout {
         double aTop = 160;
         double aBot = 193;
         for (int i = 0; i < na; i++) {
-            int on = shiftRpm - (na - i) * 120;
+            int on = lightOn(i, na);
             boolean lit = link && (over ? blink : rpm >= on);
             int c = !lit ? GLASS_OFF : over ? RED : i < 4 ? SAKURA : i < 7 ? 0xFF6A4AFF : RED;
             double a0 = aBot - (aBot - aTop) * i / na - 0.6;

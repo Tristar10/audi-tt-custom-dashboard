@@ -473,6 +473,23 @@ added was the version-49 `WavePlayerMaster$DSIWavePlayerListenerImpl` (the wave 
 replacing a version-49 class also hung navigation in v5 (map Context). tele38 = tele37 without that
 override (`patchWaveSpy` off); the sound lab works the same, only the native answers are not logged.
 
+### tele40: lights from 5000, shift sound at 6200, drive select (2026-12-03)
+
+User 2026-12-03: both views' shift lights and the colour build-up start at 5000 rpm. `TeleLayout.LIGHTS_FROM`
+= 5000: Classic's 6 lights per side and Sport's 10 arc segments are spread evenly from 5000 to the gear's
+shift point (`lightOn(i, n)`), the strip's ice -> sakura colour runs from 5000 to the shift point, the
+Sport bloom from 5000 (bright layer 5500). The shift sound starts at a fixed 6200 rpm (`shiftbeep loop
+CL CONN TONE RPM`, default `5 87 8 6200`) and stops 100 rpm below. Ringtone id 9 (10-Bells) never plays;
+ids 0-8 are files 01-09, so the sound moved to slot 9 Kalimba (id 8), stock format 48 kHz stereo 16-bit.
+
+Drive select: `TeleDrive` subscribes to `DSICarDrivingCharacteristics` ATTR_CHARISMAACTIVEPROFILE (13)
+with its own listener (registered as an OSGi `org.dsi.ifc.base.DSIListener`, DEVICE_NAME the listener
+interface, instance 0, like stock components), so no class-version-49 stock class is replaced. Stock
+profile constants: 1 comfort, 2 auto, 3 dynamic, 5 efficiency, 7 individual, 255 not ready. In
+Tiptronic (selector ch 31 = 14) with Dynamic (3) the ringtone connection is held the whole time
+(no 30 s limit), so the sound starts without the fade-in; log lines `tele drive select:` and
+`tele shift sound: armed`.
+
 ### tele39: shift sound (2026-12-02)
 
 Car results with tele38: the navigation beep and our own connection (lab 1-9) are heard; the stock

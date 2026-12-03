@@ -118,6 +118,9 @@ public final class TeleView implements Runnable {
     private static final File BEEP_FILE = new File("/tmp/tt-tele-beep");
     private static final File SHIFTBEEP_FILE = new File("/tmp/tt-tele-shiftbeep");
     private static volatile String shiftBeep;
+    /** tele40: Tiptronic + Dynamic, the shift sound's connection held open. */
+    private static boolean shiftArmed;
+    private static long shiftHoldAt;
     /** tele39: the shift tone kept on flash (sh tt.sh tele shiftbeep ... save), used when RAM has none. */
     private static final File SHIFTBEEP_FLASH = new File("/mnt/app/root/tt/tele-shiftbeep");
     private static boolean beepArmed = true;
@@ -228,6 +231,7 @@ public final class TeleView implements Runnable {
                 TeleLink.want(on && !demo);
                 TeleBeep.poll(now);
                 TeleSound.poll(now);
+                TeleDrive.poll(now);
                 if (on) {
                     stats(now);
                 }
@@ -1500,7 +1504,7 @@ public final class TeleView implements Runnable {
             t.nextToken();
             int cl;
             int conn = 87;
-            int tone = 9;
+            int tone = 8; // tele40: ringtone slot 9 Kalimba (id 9 Bells never plays)
             try {
                 cl = TeleSound.client(t.hasMoreTokens() ? t.nextToken() : "5");
                 conn = t.hasMoreTokens() ? Integer.parseInt(t.nextToken()) : conn;
@@ -1508,19 +1512,38 @@ public final class TeleView implements Runnable {
             } catch (NumberFormatException e) {
                 return;
             }
-            int red = layout.redRpm;
+            // tele40 (user 2026-12-03): the sound starts at a fixed 6200 rpm (5th token overrides) and
+            // stops 100 rpm below. In Tiptronic (selector ch 31 = 14) with drive select Dynamic the
+            // connection stays held the whole time, so the sound starts without the fade-in.
+            int red = 6200;
+            try {
+                red = t.hasMoreTokens() ? Integer.parseInt(t.nextToken()) : red;
+            } catch (NumberFormatException e) {
+                return;
+            }
+            int sel = layout.has[TeleLayout.CH_SELECTOR] ? (layout.val[TeleLayout.CH_SELECTOR] + 500) / 1000 : -1;
+            boolean armed = layout.link && sel == 14 && TeleDrive.dynamic();
+            if (armed != shiftArmed) {
+                shiftArmed = armed;
+                TeleSound.keep(armed);
+                RgdBus.note(new StringBuffer("tele shift sound: ").append(armed ? "armed" : "disarmed").append(" (selector ")
+                    .append(sel).append(", ").append(TeleDrive.status()).append(")").toString());
+            }
             boolean held = TeleSound.held(cl, conn);
             boolean loop = TeleSound.looping();
-            if (!held && rpm > 0 && rpm >= red - 800) {
-                RgdBus.note(new StringBuffer("tele shift sound: hold at ").append(rpm).append(" rpm: ")
-                    .append(TeleSound.hold(cl, conn)).toString());
-            } else if (held && !loop && rpm < red - 1100) {
+            long nowMs = System.currentTimeMillis();
+            boolean near = rpm > 0 && rpm >= red - 800;
+            if (!held && (near || armed && nowMs >= shiftHoldAt)) {
+                shiftHoldAt = nowMs + 3000L; // armed: retry a failed hold every 3 s, not every frame
+                RgdBus.note(new StringBuffer("tele shift sound: hold at ").append(rpm).append(" rpm").append(armed ? " (armed)" : "")
+                    .append(": ").append(TeleSound.hold(cl, conn)).toString());
+            } else if (held && !loop && !armed && rpm < red - 1100) {
                 RgdBus.note(TeleSound.release("below the shift lights"));
             }
             if (!loop && rpm > 0 && rpm >= red) {
                 String r = TeleSound.loopStart(tone);
                 if (r != null) {
-                    RgdBus.note(new StringBuffer("tele shift sound at ").append(rpm).append(" rpm (red from ").append(red)
+                    RgdBus.note(new StringBuffer("tele shift sound at ").append(rpm).append(" rpm (from ").append(red)
                         .append("): ").append(r).toString());
                 }
             } else if (loop && rpm < red - 100) {

@@ -65,6 +65,14 @@ public final class TeleSound implements HMIAudioServiceListener, WavePlayerListe
     private static boolean tonePlayed;
     /** tele39: a ringtone repeating on the held connection (the shift sound), until loopStop. */
     private static boolean looping;
+    /** tele40: keep the held connection past the 30 s limit (armed: Tiptronic + Dynamic). */
+    private static boolean keep;
+
+    static void keep(boolean k) {
+        synchronized (LOCK) {
+            keep = k;
+        }
+    }
     private static String what = "-";
     private static RingTonePlayer sys;
     private static RingTonePlayer ring;
@@ -297,7 +305,7 @@ public final class TeleSound implements HMIAudioServiceListener, WavePlayerListe
                 long dt = now - t0;
                 if (phase == 1 && dt > 5000L) {
                     msg = "no fade-in within 5 s";
-                } else if (mode == HOLD && dt > 30000L && !looping) {
+                } else if (mode == HOLD && dt > 30000L && !looping && !keep) {
                     msg = "held 30 s (limit)";
                 } else if (mode != HOLD && phase == 2 && now - tFade > 6000L) {
                     msg = tonePlayed ? "tone did not end within 6 s" : "tone never started within 6 s";
