@@ -53,7 +53,8 @@ import de.esolutions.hmi.widgets.audi.base.eal.TextureDescription;
  *                        PNG to the path in the file (HMIService.takeScreenshot, the stock key-combo
  *                        screenshot's call), then the file is deleted
  *   /tmp/tt-tele-shadows-off  2026-11-25: no text, bar and icon shadows (or /mnt/app/root/tt/tele-shadows-off)
- *   /tmp/tt-tele-glide   tele17: glide between data updates (or /mnt/app/root/tt/tele-glide); TeleGlide
+ *   /tmp/tt-tele-glide-off  tele41: glide (TeleGlide) is on by default; this file, or
+ *                        /mnt/app/root/tt/tele-glide-off, turns it off
  *   /tmp/tt-tele-probe   tele8 probe instead of the view: the painted rev strip (TeleStrip), the
  *                        lit picture cut by a clip rectangle at the rpm. "grp" (default): the clip
  *                        on a group holding the picture; "img": on the picture itself
@@ -107,8 +108,9 @@ public final class TeleView implements Runnable {
     private static final File SHIFT_FLASH = new File(DIR, "tele-shift");
     private static volatile String shiftLine;
     private static String shiftApplied;
-    private static final File GLIDE_RAM = new File("/tmp/tt-tele-glide");
-    private static final File GLIDE_FLASH = new File(DIR, "tele-glide");
+    // tele41 (user 2026-12-03): glide on by default, these turn it off
+    private static final File GLIDE_OFF_RAM = new File("/tmp/tt-tele-glide-off");
+    private static final File GLIDE_OFF_FLASH = new File(DIR, "tele-glide-off");
     private static volatile boolean glide;
     private static final TeleGlide GLIDE = new TeleGlide();
     private static final File UI_FILE = new File("/tmp/tt-tele-ui");
@@ -1388,7 +1390,7 @@ public final class TeleView implements Runnable {
         }
         shiftLine = sh;
         themeOn = THEME_RAM.exists() || THEME_FLASH.exists();
-        glide = GLIDE_RAM.exists() || GLIDE_FLASH.exists();
+        glide = !(GLIDE_OFF_RAM.exists() || GLIDE_OFF_FLASH.exists());
         shadows = !(SHADOWS_OFF_RAM.exists() || SHADOWS_OFF_FLASH.exists());
         if (!themeOn) {
             THEME[0] = null;
