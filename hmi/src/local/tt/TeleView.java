@@ -125,6 +125,12 @@ public final class TeleView implements Runnable {
     private static long shiftHoldAt;
     /** tele39: the shift tone kept on flash (sh tt.sh tele shiftbeep ... save), used when RAM has none. */
     private static final File SHIFTBEEP_FLASH = new File("/mnt/app/root/tt/tele-shiftbeep");
+    /**
+     * tele42 (user 2026-12-03): the shift sound is on by default ("loop") once it is installed: tt.sh
+     * tele shiftsound install keeps the stock Kalimba here, so without it the stock ringtone never
+     * plays as a shift sound. "off" in the RAM or flash file turns it off.
+     */
+    private static final File SHIFTSOUND_BACKUP = new File("/mnt/app/root/tt/ringtone-09-Kalimba.wav");
     private static boolean beepArmed = true;
     /** Above the turn panel's 225, so the autocross view covers it. */
     private static final int VIEWPORT_INDEX = 228;
@@ -1383,7 +1389,13 @@ public final class TeleView implements Runnable {
             RgdBus.note(beepCmd(bl));
         }
         String sbl = readLine(SHIFTBEEP_FILE);
-        shiftBeep = sbl != null ? sbl : readLine(SHIFTBEEP_FLASH);
+        if (sbl == null) {
+            sbl = readLine(SHIFTBEEP_FLASH);
+        }
+        if (sbl == null && SHIFTSOUND_BACKUP.exists()) {
+            sbl = "loop";
+        }
+        shiftBeep = sbl == null || sbl.startsWith("off") ? null : sbl;
         String sh = readLine(SHIFT_RAM);
         if (sh == null) {
             sh = readLine(SHIFT_FLASH);
