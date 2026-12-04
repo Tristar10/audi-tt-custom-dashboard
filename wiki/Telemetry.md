@@ -473,6 +473,20 @@ added was the version-49 `WavePlayerMaster$DSIWavePlayerListenerImpl` (the wave 
 replacing a version-49 class also hung navigation in v5 (map Context). tele38 = tele37 without that
 override (`patchWaveSpy` off); the sound lab works the same, only the native answers are not logged.
 
+### tele46: demo holds the sound connection (2026-12-03)
+
+User: in demo mode the ringtone connection stays held the whole time (like Tiptronic + Dynamic), so
+the sweep's shift sound has no soft start. `armed = demo || link && sel == 14 && dynamic`.
+
+**tele45 probe result (car parked, engine off, 2026-12-03):** the feed is live, about 10 updates/s.
+View options state 2 (supplied): long/lat acceleration, engineSpeed, rel/abs boost, output power,
+torque, yaw rate, brake pressure, wheel angle, pedal, speeds; mid: clutch, kickdown, braking,
+gearbox oil temperature, battery voltage, lights; static: max boost 2.5, max power 170 kW,
+displacement 2.0. State 0: powermeter, per-wheel torque split, AWD torque, shift light, ESP
+over/understeer and wheel speeds, tyre pressures. currentGear/recommendedGear 1/1. Brake pressure
+(0.3 -> 24.0), wheel angle (3 -> 6), yaw rate and gearbox oil temperature (51-52) moved; engine
+values were 0 with the engine off, still to check running.
+
 ### tele45: vehicle-states probe (2026-12-03)
 
 The stock MU1462 HMI has a Sport component (`de.audi.app.car.evo.sport.SportComponentEvo`, car

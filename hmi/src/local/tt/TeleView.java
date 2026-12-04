@@ -1607,12 +1607,14 @@ public final class TeleView implements Runnable {
                 return;
             }
             int sel = layout.has[TeleLayout.CH_SELECTOR] ? (layout.val[TeleLayout.CH_SELECTOR] + 500) / 1000 : -1;
-            boolean armed = layout.link && sel == 14 && TeleDrive.dynamic();
+            // tele46 (user 2026-12-03): demo mode keeps the connection held too, so the demo sweep's
+            // shift sound starts without the fade-in
+            boolean armed = demo || layout.link && sel == 14 && TeleDrive.dynamic();
             if (armed != shiftArmed) {
                 shiftArmed = armed;
                 TeleSound.keep(armed);
                 RgdBus.note(new StringBuffer("tele shift sound: ").append(armed ? "armed" : "disarmed").append(" (selector ")
-                    .append(sel).append(", ").append(TeleDrive.status()).append(")").toString());
+                    .append(sel).append(", ").append(TeleDrive.status()).append(demo ? ", demo" : "").append(")").toString());
             }
             boolean held = TeleSound.held(cl, conn);
             boolean loop = TeleSound.looping();
