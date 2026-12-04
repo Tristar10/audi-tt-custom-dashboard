@@ -473,6 +473,25 @@ added was the version-49 `WavePlayerMaster$DSIWavePlayerListenerImpl` (the wave 
 replacing a version-49 class also hung navigation in v5 (map Context). tele38 = tele37 without that
 override (`patchWaveSpy` off); the sound lab works the same, only the native answers are not logged.
 
+### tele45: vehicle-states probe (2026-12-03)
+
+The stock MU1462 HMI has a Sport component (`de.audi.app.car.evo.sport.SportComponentEvo`, car
+function coding id 52, built only when `isComponentAvailable`) fed by `DSICarVehicleStates`:
+- `DynamicVehicleInfoHighFrequent` (attr 14): engineSpeed, powermeter, long/lat acceleration,
+  rel/abs charging air pressure, currentOutputPower, currentTorque, yawRate, brakePressure,
+  wheelAngle, acceleratorPosition, vehicle/real speed, torque distribution per wheel,
+  allWheelDriveTorque, relAllWheelDriveTorque, shiftLight, ESP over/understeer, wheel speeds.
+- `DynamicVehicleInfoMidFrequent` (15): current/recommended gear, gearbox oil temperature, clutch,
+  kickdown, tyre pressures, battery voltage, lights.
+- `SemiStaticVehicleData` (17): max boost/power/torque, displacement, injection type.
+- View options (12, 13, 16): per-field `CarViewOption` state/reason, which values the car supplies.
+- Oil temperature: `DSICarKombi` BC oil temperature (SportKombiComponentEvo).
+On the TT the sport gauges live in the cluster; whether anything feeds this to the head unit is
+unknown. `TeleVehicle` (own listener, subscribed like TeleDrive, attrs 11-18, no VIN/key) logs
+`tele vehicle ...`: every view-option update, the static data, high-frequency data at most 1/s with
+its update count, mid-frequency every 5 s, 600 data lines per start. No `java.lang.reflect.Modifier`
+on the car's J9 (static check by `getModifiers() & 8`).
+
 ### tele44: speed (2026-12-03)
 
 Classic lagged at the redline flash, Sport did not. Sport switches as many slots per blink but only

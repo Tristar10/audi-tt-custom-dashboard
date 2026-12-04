@@ -242,6 +242,7 @@ public final class TeleView implements Runnable {
                 TeleBeep.poll(now);
                 TeleSound.poll(now);
                 TeleDrive.poll(now);
+                TeleVehicle.poll(now); // tele45 probe: log only
                 if (on) {
                     stats(now);
                 }
