@@ -23,7 +23,8 @@ final class TeleJob implements Runnable {
         long ms = System.currentTimeMillis() - t0;
         TeleView.jobDone(ms);
         if (r != null || ms > 30) {
-            RgdBus.note(new StringBuffer("tele job ").append(ms).append(" ms ").append(r == null ? "" : r).toString());
+            RgdBus.note(new StringBuffer("tele job ").append(ms).append(" ms ").append(TeleView.jobCounts()).append(' ')
+                .append(r == null ? "" : r).toString());
         }
     }
 }

@@ -308,6 +308,10 @@ public final class TeleLayout {
 
     // Output
     public int count;
+    /** tele44: the rpm readout (TeleView keeps it at full rate; other texts change at most 10 times a second). */
+    public final boolean[] rpmText = new boolean[MAX];
+    /** tele44: while true, text()/slopeText() add no shadow (fast-changing numbers, user 2026-12-03). */
+    private boolean fastNow;
     public final int[] kind = new int[MAX];
     public final int[] x = new int[MAX];
     public final int[] y = new int[MAX];
@@ -546,11 +550,14 @@ public final class TeleLayout {
             double sk0 = rpmToS(k * 1000);
             double th = 2 * half(sk0);
             boolean litK = link && rpm > k * 1000 && !(over && !blink);
-            int nc = litK ? DARK_TEXT : k * 1000 >= redlineRpm ? RED : GREY;
+            int nc = k * 1000 >= redlineRpm ? RED : GREY;
             int sz = (int) Math.min(32, th - 10);
             // upright (user 2026-11-24), centred on the strip where its rpm is
             tp(k * 1000 >= barToRpm ? sk0 - 14 : sk0, pa);
-            text(rd(pa[0]), rd(pa[1] - 0.46 * sz), sz, true, CENTER, nc, Integer.toString(k), true);
+            // tele44: the dark (lit strip) and the normal version are two texts, one shown: the flash
+            // only switches visibility instead of recolouring both texts ten times a second
+            text(rd(pa[0]), rd(pa[1] - 0.46 * sz), sz, true, CENTER, nc, Integer.toString(k), !litK);
+            text(rd(pa[0]), rd(pa[1] - 0.46 * sz), sz, true, CENTER, DARK_TEXT, Integer.toString(k), litK);
         }
 
         boolean hxPage = page == PAGE_HALDEX;
@@ -622,7 +629,7 @@ public final class TeleLayout {
         bandOff(ba - 8, bb + 4, half(ba) + 26, half(ba) + 104, half(bb) + 26, half(bb) + 104, 0x05091CB0, themed);
         int hi = slopeIcon(ba + 4, half(ba) + 58, 32, TeleIcons.AWD, ICONC, true);
         rot[hi] = (float) edgeAngle();
-        int hv = slopeText(ba + 50, half(ba + 50) + 56 + 0.82 * 40, 40, false, LEFT, vc,
+        int hv = fastSlopeText(ba + 50, half(ba + 50) + 56 + 0.82 * 40, 40, false, LEFT, vc,
             ok(CH_HX_ACTUAL) ? percent(act) : "-", true);
         turn(hv, (float) edgeAngle());
 
@@ -646,12 +653,13 @@ public final class TeleLayout {
         // Left of the notch: rpm, and the driver's inputs under it: accelerator (green) and brake
         // pressure (red, full bar at 100 bar).
         icon(GRID_X0 + 14, 210 + D_Y, 32, TeleIcons.TACH, ICONC, true);
-        text(NOTCH_X0 - 8, 204 + D_Y, 40, false, RIGHT, over ? RED : vc, ok(CH_RPM) ? Integer.toString(rpm) : "-", link);
+        int rt = fastText(NOTCH_X0 - 8, 204 + D_Y, 40, false, RIGHT, over ? RED : vc, ok(CH_RPM) ? Integer.toString(rpm) : "-", link);
+        rpmText[rt] = true;
         text(NOTCH_X0 - 8, 208 + D_Y, 34, true, RIGHT, AMBER, "NO LINK", !link);
         int ped = ok(CH_PEDAL) ? clamp(r(val[CH_PEDAL]), 0, 100) : 0;
         icon(GRID_X0 + 16, 254 + D_Y, 26, TeleIcons.PEDAL, ICONC, true);
         bar(GRID_X0 + 54, 261 + D_Y, 70, 12, ped, 0, link ? PEDAL_FILL : GREY, -1);
-        text(NOTCH_X0 - 8, 255 + D_Y, 24, false, RIGHT, vc, ok(CH_PEDAL) ? percent(ped) : "-", true);
+        fastText(NOTCH_X0 - 8, 255 + D_Y, 24, false, RIGHT, vc, ok(CH_PEDAL) ? percent(ped) : "-", true);
         // Brake pressure smoothed (EMA at the 30 Hz tick) with a 2 bar dead band: the sensor reads
         // about 1 bar off the brakes (road test 2026-11-23).
         double rawBrake = ok(CH_BRAKE) ? Math.max(0, val[CH_BRAKE] / 1000.0) : 0;
@@ -659,7 +667,7 @@ public final class TeleLayout {
         int brk = brakeSm < 2.0 ? 0 : clamp((int) Math.round(brakeSm), 0, 999);
         icon(GRID_X0 + 16, 288 + D_Y, 26, TeleIcons.BRAKE, brk > 0 && link ? BRAKE_FILL : ICONC, true);
         bar(GRID_X0 + 54, 295 + D_Y, 70, 12, Math.min(brk, 100), 0, link ? BRAKE_FILL : GREY, -1);
-        text(NOTCH_X0 - 8, 289 + D_Y, 24, false, RIGHT, vc, ok(CH_BRAKE) ? withUnit(brk, " bar") : "-", true);
+        fastText(NOTCH_X0 - 8, 289 + D_Y, 24, false, RIGHT, vc, ok(CH_BRAKE) ? withUnit(brk, " bar") : "-", true);
 
         // Right of the notch: boost as a turbo-style arc. Segments sweep from vacuum (steel blue)
         // through zero into boost, warming amber -> orange -> red, with a glow while on boost; a white
@@ -686,7 +694,7 @@ public final class TeleLayout {
         int lvl = link ? (int) Math.round(segN * (clamp(kpa, BOOST_MIN, BOOST_MAX) - BOOST_MIN) / (double) range)
             : zeroSeg;
         icon(bx - 2, 236, 30, TeleIcons.TURBO, boosting ? BOOST_FILL : ICONC, true);
-        text(bx + 38, 228, 40, false, LEFT, boosting ? WHITE : vc, ok(CH_BOOST) ? boost(kpa) : "-", true);
+        fastText(bx + 38, 228, 40, false, LEFT, boosting ? WHITE : vc, ok(CH_BOOST) ? boost(kpa) : "-", true);
         text(bx + bwAll, 246, 16, true, RIGHT, GREY, boostPsi ? "PSI" : "BAR", true);
         for (int i = 0; i < segN; i++) {
             int v = BOOST_MIN + range * (2 * i + 1) / (2 * segN);
@@ -977,7 +985,7 @@ public final class TeleLayout {
     /** Text along the strip at length s, its top edge offTop px out from the centre (negative: in). */
     private int slopeText(double s, double offTop, int sz, boolean b, int al, int c, String str, boolean v) {
         tp(s, pa);
-        if (shadows) {
+        if (shadows && !fastNow) {
             int d = shadowOffset(sz);
             int si = add(TEXT, rd(pa[0] + pa[2] * offTop) + d, rd(pa[1] + pa[3] * offTop) + d, 0, sz, TEXT_SHADOW, v && str != null);
             size[si] = sz;
@@ -1110,7 +1118,7 @@ public final class TeleLayout {
         icon(hx, 132, 32, TeleIcons.AWD, ICONC, true);
         bar(hx + 44, 143, hbw, 10, act, 0, link ? HALDEX : GREY, -1);
         box(hx + 44 + hbw * tgt / 100 - 1, 136, 2, 24, WHITE, ok(CH_HX_TARGET));
-        text(hx + 44 + hbw + 14 + 80, 128, 36, false, RIGHT, vc, ok(CH_HX_ACTUAL) ? percent(act) : "-", true);
+        fastText(hx + 44 + hbw + 14 + 80, 128, 36, false, RIGHT, vc, ok(CH_HX_ACTUAL) ? percent(act) : "-", true);
 
         // Gear, red past the shift point, flashing at the limiter; temperatures beside it.
         // with the bloom (red behind it) the gear stays white past the shift point and flashes
@@ -1156,7 +1164,7 @@ public final class TeleLayout {
         int pos = clamp((kpa - BOOST_MIN) * 100 / (BOOST_MAX - BOOST_MIN), 0, 100);
         icon(118, 420, 24, TeleIcons.TURBO, boosting ? BOOST_FILL : ICONC, true);
         bar(150, 430, 160, 10, pos, zero, !link ? GREY : kpa >= 0 ? boostColour(kpa) : VAC_FILL, zero); // clear of "-0.1"
-        text(x1 - 36, 416, 32, false, RIGHT, boosting ? WHITE : vc, ok(CH_BOOST) ? boost(kpa) : "-", true);
+        fastText(x1 - 36, 416, 32, false, RIGHT, boosting ? WHITE : vc, ok(CH_BOOST) ? boost(kpa) : "-", true);
         text(x1, 430, 14, true, RIGHT, GREY, boostPsi ? "PSI" : "BAR", true);
     }
 
@@ -1370,7 +1378,7 @@ public final class TeleLayout {
             int dy = (int) Math.round(cy - Math.sin(a) * (r - thick / 2.0));
             icon(dx - 7, dy - 7, 14, TeleIcons.DOT, HX_PINK, link && ok(CH_HX_TARGET) && i == (tgt + 2) / 5);
         }
-        text(cx, cy - r / 3 - 4, r * 3 / 4, true, CENTER, link ? WHITE : GREY, link ? Integer.toString(act) : "-", true);
+        fastText(cx, cy - r / 3 - 4, r * 3 / 4, true, CENTER, link ? WHITE : GREY, link ? Integer.toString(act) : "-", true);
         text(cx, cy + r / 2 + 8, 12, true, CENTER, GREY, "% LOCK", true);
     }
 
@@ -1436,7 +1444,7 @@ public final class TeleLayout {
             String vt = has ? Integer.toString(v[k]) : "-";
             box(x0, y + 3, 3, 11, col[k], true);
             text(x0 + 10, y, 13, true, LEFT, GREY, lab[k], true);
-            text(x0 + 6, y + 14, vs, false, LEFT, has ? WHITE : GREY, vt, true);
+            fastText(x0 + 6, y + 14, vs, false, LEFT, has ? WHITE : GREY, vt, true);
             text(x0 + 6 + (int) (vt.length() * vs * 0.56) + 6, y + 14 + vs - 25, 18, false, LEFT, GREY, unit[k], true);
             text(x0 + 10, y + 14 + vs + 2, 12, true, LEFT, pk[k] > 0 ? col[k] : GREY,
                 pk[k] > 0 ? new StringBuffer("PEAK ").append(pk[k]).append(" @ ").append(rpmK(pr[k])).toString() : "PEAK -",
@@ -1460,7 +1468,7 @@ public final class TeleLayout {
             box(x, y + 3, 3, 10, col[k], true);
             text(x + 9, y, 12, true, LEFT, GREY, lab[k], true);
             String vt = has ? Integer.toString(v[k]) : "-";
-            text(x + 6, y + 14, 40, false, LEFT, has ? WHITE : GREY, vt, true);
+            fastText(x + 6, y + 14, 40, false, LEFT, has ? WHITE : GREY, vt, true);
             text(x + 6 + (int) (vt.length() * 40 * 0.56) + 5, y + 34, 15, false, LEFT, GREY, unit[k], true);
             text(x + 9, y + 60, 11, true, LEFT, pk[k] > 0 ? col[k] : GREY,
                 pk[k] > 0 ? new StringBuffer("PEAK ").append(pk[k]).append(" @ ").append(rpmK(pr[k])).toString() : "PEAK -",
@@ -1545,13 +1553,13 @@ public final class TeleLayout {
         if (lockRow) {
             text(x0, y, ls, true, LEFT, GREY, "LOCK", true);
             box(x0, y + vy + vs / 2 - 3, 7, 7, HX_CYAN, link);
-            text(x0 + 14, y + vy, vs, true, LEFT, link && act > 0 ? HX_CYAN : vc,
+            fastText(x0 + 14, y + vy, vs, true, LEFT, link && act > 0 ? HX_CYAN : vc,
                 ok(CH_HX_ACTUAL) ? percent(act) : "-", true);
             y += rg;
         }
         text(x0, y, ls, true, LEFT, GREY, "TARGET", true);
         box(x0, y + vy + vs / 2 - 3, 7, 7, HX_PINK, link);
-        text(x0 + 14, y + vy, vs, true, LEFT, vc, ok(CH_HX_TARGET) ? percent(tgt) : "-", true);
+        fastText(x0 + 14, y + vy, vs, true, LEFT, vc, ok(CH_HX_TARGET) ? percent(tgt) : "-", true);
         y += rg;
         text(x0, y, ls, true, LEFT, GREY, "STEERING", true);
         String st = "-";
@@ -1559,7 +1567,7 @@ public final class TeleLayout {
             int d = r(val[CH_STEER]);
             st = new StringBuffer(d > 0 ? "+" : "").append(d).append('°').toString();
         }
-        text(x0, y + vy, vs, true, LEFT, vc, st, true);
+        fastText(x0, y + vy, vs, true, LEFT, vc, st, true);
         y += rg;
         int ct = ok(CH_CLUTCH) ? r(val[CH_CLUTCH]) : -1;
         boolean hot = ct >= 90;
@@ -1573,7 +1581,7 @@ public final class TeleLayout {
         int act = ok(CH_HX_ACTUAL) ? clamp(r(val[CH_HX_ACTUAL]), 0, 100) : 0;
         int tgt = ok(CH_HX_TARGET) ? clamp(r(val[CH_HX_TARGET]), 0, 100) : 0;
         text(x0, y0, 12, true, LEFT, GREY, "LOCK", true);
-        text(x1, y0 - 6, 30, true, RIGHT, link && act > 0 ? HX_CYAN : link ? WHITE : GREY,
+        fastText(x1, y0 - 6, 30, true, RIGHT, link && act > 0 ? HX_CYAN : link ? WHITE : GREY,
             ok(CH_HX_ACTUAL) ? percent(act) : "-", true);
         int segs = 10;
         int gap = 3;
@@ -1615,10 +1623,10 @@ public final class TeleLayout {
             ns = 40;
             cs = 11;
         }
-        text(rx, ry - ns + 4, ns, true, CENTER, have ? (rear > 0 ? HX_CYAN : WHITE) : GREY,
+        fastText(rx, ry - ns + 4, ns, true, CENTER, have ? (rear > 0 ? HX_CYAN : WHITE) : GREY,
             have ? Integer.toString(rear) : "-", true);
         text(rx + 1, ry + 8, cs, true, CENTER, GREY, "% REAR", true);
-        text(fx, fy - ns + 4, ns, true, CENTER, have ? HX_ICE : GREY, have ? Integer.toString(front) : "-", true);
+        fastText(fx, fy - ns + 4, ns, true, CENTER, have ? HX_ICE : GREY, have ? Integer.toString(front) : "-", true);
         text(fx, fy + 8, cs, true, CENTER, GREY, "% FRONT", true);
         box(rx - 16, ry + 26, 32, 3, rc, have && rear > 0);
     }
@@ -1928,6 +1936,7 @@ public final class TeleLayout {
         bold[i] = false;
         align[i] = LEFT;
         rot[i] = 0;
+        rpmText[i] = false;
         return i;
     }
 
@@ -1990,8 +1999,8 @@ public final class TeleLayout {
         return sz >= 30 ? 3 : sz >= 18 ? 2 : 1;
     }
 
-    private void text(int x0, int y0, int sz, boolean b, int al, int c, String s, boolean v) {
-        if (shadows) {
+    private int text(int x0, int y0, int sz, boolean b, int al, int c, String s, boolean v) {
+        if (shadows && !fastNow) {
             // 2026-11-25 (user: not very 3d): a soft dark copy under every text, down and right
             int d = shadowOffset(sz);
             int si = add(TEXT, x0 + d, y0 + d, 0, sz, TEXT_SHADOW, v && s != null);
@@ -2005,5 +2014,21 @@ public final class TeleLayout {
         bold[i] = b;
         align[i] = al;
         text[i] = s;
+        return i;
+    }
+
+    /** tele44: a fast-changing number: no shadow (fewer texts to re-render each update). */
+    private int fastText(int x0, int y0, int sz, boolean b, int al, int c, String s, boolean v) {
+        fastNow = true;
+        int i = text(x0, y0, sz, b, al, c, s, v);
+        fastNow = false;
+        return i;
+    }
+
+    private int fastSlopeText(double s0, double offTop, int sz, boolean b, int al, int c, String str, boolean v) {
+        fastNow = true;
+        int i = slopeText(s0, offTop, sz, b, al, c, str, v);
+        fastNow = false;
+        return i;
     }
 }

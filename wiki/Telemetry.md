@@ -473,6 +473,33 @@ added was the version-49 `WavePlayerMaster$DSIWavePlayerListenerImpl` (the wave 
 replacing a version-49 class also hung navigation in v5 (map Context). tele38 = tele37 without that
 override (`patchWaveSpy` off); the sound lab works the same, only the native answers are not logged.
 
+### tele44: speed (2026-12-03)
+
+Classic lagged at the redline flash, Sport did not. Sport switches as many slots per blink but only
+by visibility; Classic also recoloured the strip numerals 1-8 and their shadows ten times a second
+(`setColor` on text). Now each numeral is two texts, normal (grey/red) and dark (on the lit strip),
+and the blink only toggles which is visible. Also (user-approved, same look apart from the shadows):
+- Text limit on the tick thread (`TeleView.gateTexts`): a slot's text changes at most every 100 ms;
+  the rpm readout (`TeleLayout.rpmText`) is exempt. A held change goes out on the next frame after.
+- Frame rate: 33 ms ticks from 4000 rpm, while rpm rises 60+ per tick or the menu is open; 50 ms
+  otherwise (and while hidden).
+- No shadow on fast numbers (`fastText`/`fastSlopeText`): rpm, pedal, brake, boost, Haldex values,
+  power, torque split.
+- STRIP clip rectangle updated only on a 2 px change (or when empty).
+- A job over 30 ms logs its call counts: `tele job N ms (text, colour, visible, uploads, clip)`.
+- Kit adds `shift-2s.wav`: shift.wav three times with 10 ms of its end crossfaded into its start
+  (seamless join), for when the player's repeat of the 0.7 s file has gaps.
+
+### tele41-43 (2026-12-03)
+
+- tele41: smoothing (glide) on by default; `tt.sh tele glide off|boot-off` writes
+  `/tmp/tt-tele-glide-off` or the flash file.
+- tele42: shift sound on by default (`loop`) when the Kalimba backup exists; `shiftbeep off` writes
+  "off" to RAM and flash.
+- tele43: shift points 1st 6000, 2nd 6300, 3rd and up 6400. Sport bloom from 4000 (grows evenly),
+  outline and bright layer from 5000, full at a fixed 6200 in every gear; the lights and the flash
+  follow the gear's shift point.
+
 ### tele40: lights from 5000, shift sound at 6200, drive select (2026-12-03)
 
 User 2026-12-03: both views' shift lights and the colour build-up start at 5000 rpm. `TeleLayout.LIGHTS_FROM`

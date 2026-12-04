@@ -221,7 +221,9 @@ public final class TeleView implements Runnable {
         long lastFiles = 0;
         long lastMap = 0;
         for (;;) {
-            sleep(33L); // up to 30 frames/s; one job in flight at a time
+            // tele44 (user 2026-12-03): 30 frames/s when revs are high or climbing, the menu is open or
+            // the flash runs; 20 frames/s otherwise. One job in flight at a time.
+            sleep(fastTick ? 33L : 50L);
             long now = System.currentTimeMillis();
             try {
                 if (now - lastFiles >= 1000L) {
@@ -307,12 +309,18 @@ public final class TeleView implements Runnable {
                             overflowNoted = true;
                             RgdBus.note("tele layout: more than 400 slots, the extra ones are dropped");
                         }
-                        f = TeleFrame.of(layout, (small ? 1 : 0) | (UI.isOpen() ? 2 : 0) | (UI.page() << 2) | (rotGen << 4));
+                        int fkey = (small ? 1 : 0) | (UI.isOpen() ? 2 : 0) | (UI.page() << 2) | (rotGen << 4);
+                        gateTexts(layout, fkey, now);
+                        int rpmNow = layout.link && layout.has[TeleLayout.CH_RPM] ? (layout.val[TeleLayout.CH_RPM] + 500) / 1000 : 0;
+                        fastTick = rpmNow >= 4000 || rpmNow - lastTickRpm >= 60 || UI.isOpen();
+                        lastTickRpm = rpmNow;
+                        f = TeleFrame.of(layout, fkey);
                         f.theme = theme;
                         prepareArt(f);
                     }
                 } else {
                     f = TeleFrame.hidden();
+                    fastTick = false;
                 }
                 if (f.sameAs(last) && !needMore) {
                     if (show && probeMode < 0) {
@@ -658,6 +666,56 @@ public final class TeleView implements Runnable {
         }
     }
 
+    // tele44: text limit (tick thread). A slot's text changes at most every 100 ms, except the rpm
+    // readout; a held change goes out on the first frame after that. A shadow and its text change in
+    // the same frame, so they stay in step. Reset when the view or the slot list changes.
+    private static final String[] GATE_TXT = new String[TeleLayout.MAX];
+    private static final long[] GATE_AT = new long[TeleLayout.MAX];
+    private static final int[] GATE_X = new int[TeleLayout.MAX];
+    private static final int[] GATE_Y = new int[TeleLayout.MAX];
+    private static int gateKey = -1;
+    private static int gateCount = -1;
+    private static boolean fastTick = true;
+    private static int lastTickRpm;
+
+    private static void gateTexts(TeleLayout t, int key, long now) {
+        int n = t.count;
+        boolean reset = key != gateKey || n != gateCount;
+        gateKey = key;
+        gateCount = n;
+        for (int i = 0; i < n; i++) {
+            if (t.kind[i] != TeleLayout.TEXT) {
+                continue;
+            }
+            String s = t.text[i];
+            String o = GATE_TXT[i];
+            if (s == null ? o == null : s.equals(o)) {
+                continue;
+            }
+            if (reset || t.rpmText[i] || s == null || o == null || t.x[i] != GATE_X[i] || t.y[i] != GATE_Y[i]
+                || now - GATE_AT[i] >= 100L) {
+                GATE_TXT[i] = s;
+                GATE_AT[i] = now;
+                GATE_X[i] = t.x[i];
+                GATE_Y[i] = t.y[i];
+            } else {
+                t.text[i] = o; // hold the shown value a little longer
+            }
+        }
+    }
+
+    // tele44: calls made by the current job (HMI thread), printed with a slow job
+    static int cText;
+    static int cColour;
+    static int cVis;
+    static int cUpload;
+    static int cClip;
+
+    static String jobCounts() {
+        return new StringBuffer("(text ").append(cText).append(", colour ").append(cColour).append(", visible ")
+            .append(cVis).append(", uploads ").append(cUpload).append(", clip ").append(cClip).append(")").toString();
+    }
+
     static void jobDone(long ms) {
         String line = null;
         synchronized (ART) {
@@ -952,6 +1010,11 @@ public final class TeleView implements Runnable {
         }
         uploadsLeft = UPLOADS_PER_JOB;
         needMore = false;
+        cText = 0;
+        cColour = 0;
+        cVis = 0;
+        cUpload = 0;
+        cClip = 0;
         int changed = 0;
         for (int i = 0; i < f.count; i++) {
             TeleSlot s = slots[i];
@@ -960,6 +1023,7 @@ public final class TeleView implements Runnable {
             }
             boolean vis = f.vis[i] && (f.kind[i] != TeleLayout.BOX || (f.w[i] > 0 && f.h[i] > 0));
             if (vis != s.shownVis) {
+                cVis++;
                 s.group.setVisible(vis);
                 s.shownVis = vis;
             }
@@ -1097,6 +1161,7 @@ public final class TeleView implements Runnable {
             boolean want = f.theme >= 0 && THEME[f.theme] != null;
             if (want && s.themeImg == null && uploadsLeft > 0) {
                 uploadsLeft--;
+                cUpload++;
                 ByteBuffer buf = ByteBuffer.allocateDirect(TW * TH * 4);
                 buf.put(THEME[f.theme]);
                 buf.rewind();
@@ -1148,6 +1213,7 @@ public final class TeleView implements Runnable {
                     }
                 }
                 uploadsLeft--;
+                cUpload++;
                 img = upload(m, s, f, i);
                 if (img == null) {
                     return;
@@ -1191,7 +1257,9 @@ public final class TeleView implements Runnable {
                     s.group.setClipping(true);
                     s.clipped = true;
                     s.shownClipW = f.w[i];
-                } else if (f.w[i] != s.shownClipW) {
+                } else if (f.w[i] != s.shownClipW && (Math.abs(f.w[i] - s.shownClipW) >= 2 || f.w[i] <= 1)) {
+                    // tele44: in 2 px steps (a 1 px change is not visible); empty is always exact
+                    cClip++;
                     s.group.setClippingRectangle(f.x[i], f.y[i], f.w[i], f.h[i]);
                     s.shownClipW = f.w[i];
                 }
@@ -1274,11 +1342,13 @@ public final class TeleView implements Runnable {
             s.shownText = str;
             changed = true;
         } else if (!str.equals(s.shownText)) {
+            cText++;
             s.txt.setText(str, font);
             s.shownText = str;
             changed = true;
         }
         if (f.rgba[i] != s.shownColour) {
+            cColour++;
             s.txt.setColor(f.rgba[i]); // EAL text colours are 0xRRGGBBAA, as the layout's
             s.shownColour = f.rgba[i];
         }
