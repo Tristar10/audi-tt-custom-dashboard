@@ -474,6 +474,14 @@ added was the version-49 `WavePlayerMaster$DSIWavePlayerListenerImpl` (the wave 
 replacing a version-49 class also hung navigation in v5 (map Context). tele38 = tele37 without that
 override (`patchWaveSpy` off); the sound lab works the same, only the native answers are not logged.
 
+### tele50: receive gaps logged with the board's uptime (2026-12-04)
+
+For OpenHaldex's Wi-Fi stalls (v1.1.46: STA b/g only, radio restart after ~1.5 s of refused sends,
+so a gap of about 4 s): every gap of 500 ms or more from a board logs `tele rx gap N ms from ...,
+seq a -> b, board up X s -> Y s` (ch 60 = board millis()/1000 x1000; "after" can repeat "before"
+when the first frame after the gap is a fast frame, which has no ch 60). Lines up board logs with
+our log and `sh tt.sh rec` (sloginfo) to look for scans/channel switches on the MMI side.
+
 ### tele49: drawing timing and a tick switch (2026-12-04)
 
 The user tried OpenHaldex v1.1.44's fast frame (rpm/pedal/speed at up to 100 Hz on top of the 25 Hz
