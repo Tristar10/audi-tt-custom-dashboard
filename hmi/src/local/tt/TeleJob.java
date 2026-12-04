@@ -14,6 +14,7 @@ final class TeleJob implements Runnable {
 
     public void run() {
         long t0 = System.currentTimeMillis();
+        TeleView.jobStart(frame, t0);
         String r;
         try {
             r = TeleView.onHmiThread(eal, frame);

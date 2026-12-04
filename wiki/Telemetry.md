@@ -474,6 +474,18 @@ added was the version-49 `WavePlayerMaster$DSIWavePlayerListenerImpl` (the wave 
 replacing a version-49 class also hung navigation in v5 (map Context). tele38 = tele37 without that
 override (`patchWaveSpy` off); the sound lab works the same, only the native answers are not logged.
 
+### tele49: drawing timing and a tick switch (2026-12-04)
+
+The user tried OpenHaldex v1.1.44's fast frame (rpm/pedal/speed at up to 100 Hz on top of the 25 Hz
+full frame): no visible change. The head unit draws at 20/30 frames/s (tick 50/33 ms) and, while a
+job was still on the HMI thread, skipped a whole extra tick. tele49: ticks paced start to start, a
+job in flight waited for in 2 ms steps, `sh tt.sh tele tick N|auto|save` (10-100 ms, live), and
+`tele stats` adds build ms (tick start to post), queue ms (post to HMI thread start) and rpm age
+(sample received to job start). Default auto = tele48. Still unmeasured: how often the HMI's own
+renderer and the cluster video link show a changed scene; tick 16 vs 25 vs auto on the demo sweep
+answers that (frames/s stops rising where the HMI caps it). Next, if the faster tick holds: a short
+time-based catch-up toward the newest value (about one frame) instead of the old glide.
+
 ### tele48: owners follow who reads the value (2026-12-04)
 
 **Glide off, RaceChrono first (user, 2026-12-04).** For the road test the glide is off

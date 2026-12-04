@@ -589,10 +589,10 @@ tele)
                    if test -f $K/$f.rgba; then say "  $f $(ls -l $K/$f.rgba | awk '{print $5}')"; else say "  $f MISSING"; fi
                done
                say '== switches'
-               for f in tt-tele-on tt-tele-off tt-tele-demo tt-tele-theme tt-tele-glide-off tt-tele-shadows-off tt-tele-keys-off; do
+               for f in tt-tele-on tt-tele-off tt-tele-demo tt-tele-theme tt-tele-glide-off tt-tele-shadows-off tt-tele-keys-off tt-tele-tick; do
                    test -f /tmp/$f && say "  /tmp/$f"
                done
-               for f in tele-theme tele-glide-off tele-shadows-off; do test -f $K/$f && say "  flash $K/$f"; done
+               for f in tele-theme tele-glide-off tele-shadows-off tele-tick; do test -f $K/$f && say "  flash $K/$f"; done
                say '== hotspot clients (the board should be listed)'
                uaputl sta_list 2>/dev/null || say '  uaputl not found or no clients'
                say '== link and frame rate (last lines)'
@@ -612,6 +612,11 @@ tele)
                off) touch /tmp/tt-tele-shadows-off; say 'Shadows off until the next start (compare with: sh tt.sh tele stats).';;
                boot-off) rw; touch $K/tele-shadows-off; ro; say 'Shadows off at every start.';;
                *) say 'Usage: sh tt.sh tele shadows on | off | boot-off   (on is the default)'; exit 2;; esac;;
+        tick) case "${3:-}" in # tele49: drawing tick period
+               auto|off) rm -f /tmp/tt-tele-tick; if test -f $K/tele-tick; then rw; rm -f $K/tele-tick; ro; fi; say 'Tick auto (33 ms at high revs, 50 ms otherwise; the default).';;
+               save) if test -f /tmp/tt-tele-tick; then rw; cp /tmp/tt-tele-tick $K/tele-tick; ro; say "Tick $(cat $K/tele-tick) ms at every start."; else say 'Nothing set: sh tt.sh tele tick 16 first.'; exit 1; fi;;
+               [0-9]*) echo "$3" > /tmp/tt-tele-tick; say "Tick $3 ms (10-100) within 1 s, until restart. Check: sh tt.sh tele stats";;
+               *) say 'Usage: sh tt.sh tele tick 16|20|25|33|N | auto | save'; exit 2;; esac;;
         glide) case "${3:-}" in
                on|boot) rm -f /tmp/tt-tele-glide-off /tmp/tt-tele-glide; if test -f $K/tele-glide-off || test -f $K/tele-glide; then rw; rm -f $K/tele-glide-off $K/tele-glide; ro; fi
                   say 'Glide on (the default since tele41): gauges move smoothly between data updates (about 50 ms behind).';;
@@ -695,7 +700,7 @@ tele)
                on) rw; touch $K/tele-on; ro; say 'Autocross view on at every MMI start.';;
                off) rw; rm -f $K/tele-on; ro; say 'Autocross view no longer on at start.';;
                *) say 'Usage: sh tt.sh tele boot on | off'; exit 2;; esac;;
-        *) say 'Usage: sh tt.sh tele on | off | demo on|off | ui open|up|down|press|back|page | glide on|off|boot-off | pictures | theme on|off|boot|install | selftest | check | stats [N] | shadows on|off|boot-off | shift [RPM1 RPM2 ...|save|off] | keys trace|toggle N|save N | beep N|navi C T|own CL C T|hold CL C|tap T|release|ring|tts T | beeps | soundlab | shiftbeep loop CL C R|N|navi C T|own CL C T|hold CL C T|save|off | shiftsound install|restore | sounds | probe on|img|off | rot deg|-deg|rad|-rad|off | boot on|off'
+        *) say 'Usage: sh tt.sh tele on | off | demo on|off | ui open|up|down|press|back|page | glide on|off|boot-off | tick N|auto|save | pictures | theme on|off|boot|install | selftest | check | stats [N] | shadows on|off|boot-off | shift [RPM1 RPM2 ...|save|off] | keys trace|toggle N|save N | beep N|navi C T|own CL C T|hold CL C|tap T|release|ring|tts T | beeps | soundlab | shiftbeep loop CL C R|N|navi C T|own CL C T|hold CL C T|save|off | shiftsound install|restore | sounds | probe on|img|off | rot deg|-deg|rad|-rad|off | boot on|off'
            say "   now: $(test -e /tmp/tt-tele-on && echo on || (test -e $K/tele-on && ! test -e /tmp/tt-tele-off && echo on || echo off)), demo $(test -e /tmp/tt-tele-demo && echo on || echo off), probe $(cat /tmp/tt-tele-probe 2>/dev/null || echo off), tilt $(cat /tmp/tt-tele-rot 2>/dev/null || echo -deg)"
            exit 2;;
     esac

@@ -113,6 +113,19 @@ public final class TeleView implements Runnable {
     private static final File GLIDE_OFF_FLASH = new File(DIR, "tele-glide-off");
     private static volatile boolean glide;
     private static final TeleGlide GLIDE = new TeleGlide();
+    /** tele49: tick period in ms (10-100) from these files; none = auto (33 ms fast, 50 ms otherwise). */
+    private static final File TICK_RAM = new File("/tmp/tt-tele-tick");
+    private static final File TICK_FLASH = new File(DIR, "tele-tick");
+    private static volatile int tickMs;
+    private static long nextTick;
+    // tele49 timing, per stats window (tick thread / HMI thread, under ART)
+    private static long tBuild;
+    private static long tBuildMax;
+    private static long tQueue;
+    private static long tQueueMax;
+    private static long tAge;
+    private static long tAgeMax;
+    private static long tAgeN;
     private static final File UI_FILE = new File("/tmp/tt-tele-ui");
     private static final File SHOT_FILE = new File("/tmp/tt-shot");
     private static final TeleUi UI = new TeleUi();
@@ -223,8 +236,15 @@ public final class TeleView implements Runnable {
         for (;;) {
             // tele44 (user 2026-12-03): 30 frames/s when revs are high or climbing, the menu is open or
             // the flash runs; 20 frames/s otherwise. One job in flight at a time.
-            sleep(fastTick ? 33L : 50L);
+            // tele49: ticks paced start to start (tickMs, or auto 33/50 ms); a job still in flight is
+            // waited for in 2 ms steps (up to the 2 s loss limit below), not a whole extra tick
+            long period = tickMs > 0 ? tickMs : fastTick ? 33L : 50L;
+            sleep(Math.max(1L, nextTick - System.currentTimeMillis()));
+            while (pending && System.currentTimeMillis() - postedAt < 2000L) {
+                sleep(2L);
+            }
             long now = System.currentTimeMillis();
+            nextTick = now + period;
             try {
                 if (now - lastFiles >= 1000L) {
                     lastFiles = now;
@@ -316,6 +336,7 @@ public final class TeleView implements Runnable {
                         fastTick = rpmNow >= 4000 || rpmNow - lastTickRpm >= 60 || UI.isOpen();
                         lastTickRpm = rpmNow;
                         f = TeleFrame.of(layout, fkey);
+                        f.rxAt = demo ? 0L : TeleLink.rxAt(TeleLayout.CH_RPM);
                         f.theme = theme;
                         prepareArt(f);
                     }
@@ -340,7 +361,14 @@ public final class TeleView implements Runnable {
                     continue;
                 }
                 pending = true;
-                postedAt = now;
+                postedAt = System.currentTimeMillis();
+                synchronized (ART) {
+                    long b = postedAt - now; // tele49: tick start to post (snapshot, layout, frame, art)
+                    tBuild += b;
+                    if (b > tBuildMax) {
+                        tBuildMax = b;
+                    }
+                }
                 try {
                     m.getTerminal().getFramework().getHMIService().getEventDispatcher().postEvent(
                         new RunnableEvent(new TeleJob(m, f)));
@@ -717,6 +745,25 @@ public final class TeleView implements Runnable {
             .append(cVis).append(", uploads ").append(cUpload).append(", clip ").append(cClip).append(")").toString();
     }
 
+    /** tele49: HMI thread, a job starts: its wait in the HMI queue and the shown rpm sample's age. */
+    static void jobStart(TeleFrame f, long t0) {
+        synchronized (ART) {
+            long q = t0 - postedAt;
+            tQueue += q;
+            if (q > tQueueMax) {
+                tQueueMax = q;
+            }
+            if (f != null && f.rxAt > 0) {
+                long a = t0 - f.rxAt;
+                tAge += a;
+                tAgeN++;
+                if (a > tAgeMax) {
+                    tAgeMax = a;
+                }
+            }
+        }
+    }
+
     static void jobDone(long ms) {
         String line = null;
         synchronized (ART) {
@@ -754,7 +801,18 @@ public final class TeleView implements Runnable {
                 .append(" ms, changed slots avg ").append(statSlots / Math.max(1L, statJobs)).append(", pending ")
                 .append(pending ? (now - postedAt) / 1000 : 0).append(" s, lost jobs ").append(lostJobs).append(", art ")
                 .append(ART.size()).append(probeMode >= 0 ? ", probe " : "").append(probeMode >= 0 ? probeInfo : "")
+                .append(", tick ").append(tickMs > 0 ? Integer.toString(tickMs) : "auto").append(" build avg ")
+                .append(tBuild / Math.max(1L, statJobs)).append(" max ").append(tBuildMax).append(", queue avg ")
+                .append(tQueue / Math.max(1L, statJobs)).append(" max ").append(tQueueMax).append(", rpm age avg ")
+                .append(tAgeN > 0 ? Long.toString(tAge / tAgeN) : "-").append(" max ").append(tAgeMax)
                 .append(" | ").append(TeleLink.rxStats()).toString();
+            tBuild = 0;
+            tBuildMax = 0;
+            tQueue = 0;
+            tQueueMax = 0;
+            tAge = 0;
+            tAgeMax = 0;
+            tAgeN = 0;
             statJobs = 0;
             statMs = 0;
             statMax = 0;
@@ -1474,6 +1532,17 @@ public final class TeleView implements Runnable {
         shiftLine = sh;
         themeOn = THEME_RAM.exists() || THEME_FLASH.exists();
         glide = !(GLIDE_OFF_RAM.exists() || GLIDE_OFF_FLASH.exists());
+        String tk = readLine(TICK_RAM);
+        if (tk == null) {
+            tk = readLine(TICK_FLASH);
+        }
+        int tv = 0;
+        try {
+            tv = tk == null ? 0 : Integer.parseInt(tk.trim());
+        } catch (NumberFormatException e) {
+            tv = 0;
+        }
+        tickMs = tv < 10 || tv > 100 ? 0 : tv;
         shadows = !(SHADOWS_OFF_RAM.exists() || SHADOWS_OFF_FLASH.exists());
         if (!themeOn) {
             THEME[0] = null;

@@ -6,6 +6,8 @@ package local.tt;
  */
 final class TeleFrame {
     boolean show;
+    /** tele49: when the board sample of the rpm in this frame arrived (0: none / demo). */
+    long rxAt;
     /** tele31: only create the pictures' nodes, hidden; show nothing, render nothing. */
     boolean warm;
     int key;

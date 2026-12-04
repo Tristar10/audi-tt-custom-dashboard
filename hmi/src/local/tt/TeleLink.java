@@ -414,6 +414,13 @@ final class TeleLink implements Runnable {
         }
     }
 
+    /** tele49: when the owner board's latest sample of a channel arrived (0 never). */
+    static long rxAt(int ch) {
+        synchronized (LOCK) {
+            return ch > 0 && ch < CHANNELS ? AT[OWNER[ch]][ch] : 0L;
+        }
+    }
+
     /** Copies the latest state into the layout's inputs. */
     static void snapshot(TeleLayout t, long now) {
         synchronized (LOCK) {
