@@ -599,12 +599,12 @@ tele)
                if test -f /tmp/tt-rgd.log; then grep "tele stats\|tele rx\|lost" /tmp/tt-rgd.log | tail -5; else say '  no /tmp/tt-rgd.log yet'; fi
                say '== recent errors'
                if test -f /tmp/tt-rgd.log; then grep -i "exception\|error\|failed" /tmp/tt-rgd.log | tail -5; fi;;
-        shift) # per-gear shift points, gears 1 2 3 ... (lights start 1200 rpm before; default 6000 6300 6500)
+        shift) # per-gear shift points, gears 1 2 3 ... (lights from 5000; default 6000 6300 6400)
                case "${3:-}" in
-               ""|show) if test -f /tmp/tt-tele-shift; then say "Now (RAM): $(cat /tmp/tt-tele-shift)"; elif test -f $K/tele-shift; then say "Now (flash): $(cat $K/tele-shift)"; else say 'Now: default 6000 6300 6500 6500 6500 6500 6500'; fi
-                   say 'Set: sh tt.sh tele shift 6000 6300 6500   (gears 1 2 3, rest default; 0 = default)   save: sh tt.sh tele shift save   reset: sh tt.sh tele shift off';;
+               ""|show) if test -f /tmp/tt-tele-shift; then say "Now (RAM): $(cat /tmp/tt-tele-shift)"; elif test -f $K/tele-shift; then say "Now (flash): $(cat $K/tele-shift)"; else say 'Now: default 6000 6300 6400 6400 6400 6400 6400'; fi
+                   say 'Set: sh tt.sh tele shift 6000 6300 6400   (gears 1 2 3, rest default; 0 = default)   save: sh tt.sh tele shift save   reset: sh tt.sh tele shift off';;
                save) if test -f /tmp/tt-tele-shift; then rw; cp /tmp/tt-tele-shift $K/tele-shift; ro; say "Saved to flash: $(cat $K/tele-shift)"; else say 'Nothing set: sh tt.sh tele shift 6000 6300 ... first.'; exit 1; fi;;
-               off) rm -f /tmp/tt-tele-shift; if test -f $K/tele-shift; then rw; rm -f $K/tele-shift; ro; fi; say 'Shift points back to the default (6000 6300 6500 ...).';;
+               off) rm -f /tmp/tt-tele-shift; if test -f $K/tele-shift; then rw; rm -f $K/tele-shift; ro; fi; say 'Shift points back to the default (6000 6300 6400 ...).';;
                *) shift 2; echo "$*" > /tmp/tt-tele-shift; say "Shift points (gear 1 2 3 ...): $* - live within 1 s, until restart (sh tt.sh tele shift save keeps them).";;
                esac;;
         shadows) case "${3:-}" in
@@ -646,7 +646,7 @@ tele)
             st_log 'step 1 start and build'; st_grab 'tele' 40
             st_wait '2/7 Switch Sport -> Classic -> Sport -> Classic with the View button, 3 times. Note if Classic still lags.'
             st_log 'step 2 switching'; st_grab 'built\|tele job\|tele stats' 40
-            st_wait '3/7 Watch the demo sweep pass 6500 a few times: strip, shift lights (and Sport frame) flash together? Any freeze?'
+            st_wait '3/7 Watch the demo sweep pass 6400 a few times: strip, shift lights (and Sport frame) flash together? Any freeze?'
             st_log 'step 3 redline'; st_grab 'tele stats\|lost' 20
             say '4/7 Sound files on the head unit:'
             find /mnt /eso /fs -type f \( -name '*.wav' -o -name '*.WAV' -o -name '*.pcm' -o -name '*.mp3' -o -name '*.ogg' \) 2>/dev/null > /tmp/tt-sounds.txt

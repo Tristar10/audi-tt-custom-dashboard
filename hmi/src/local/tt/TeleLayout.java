@@ -93,10 +93,17 @@ public final class TeleLayout {
     static final int BLOOM_CY = 282;
     static final int BLOOM_RX = 290;
     static final int BLOOM_RY = 236;
-    static final int BLOOM_FROM = 5000; // tele40: everything starts at LIGHTS_FROM
+    static final int BLOOM_FROM = 4000; // tele43 (user 2026-12-03): the bloom starts earlier than the lights
     /** The bright layer inside the dark one (user: the Viper goes from dark to bright red). */
     public static final int SP_BLOOM_HOT = 7;
-    static final int BLOOM_HOT_FROM = 5500;
+    static final int BLOOM_HOT_FROM = 5000;
+    /** tele43: the character outline shows from here (user: visible at 5000). */
+    static final int OUTLINE_FROM = 5000;
+    /**
+     * tele43 (user 2026-12-03): the bloom (both layers) is full here in every gear; only the shift
+     * lights and the flash follow the gear's shift point (3rd+ 6400, 2nd 6300, 1st 6000).
+     */
+    static final int BLOOM_FULL = 6200;
     /** Picture sizes on the screen (the files on the car are exactly these). */
     public static final int CAR_UP_W = 128;
     public static final int CAR_UP_H = 264;
@@ -247,14 +254,14 @@ public final class TeleLayout {
 
     // Settings
     /** The shift point in use this frame: from the gear (gearShift), else baseShiftRpm. */
-    public int shiftRpm = 6500;
+    public int shiftRpm = 6400;
     /** Shift point without a gear (N, no data) or for gears not set. */
-    public int baseShiftRpm = 6500;
+    public int baseShiftRpm = 6400;
     /**
      * Shift point per gear, index = gear (1..9), 0 = use baseShiftRpm (2026-11-29, user: 1st is
      * short, the lights came too late). TeleView reads /tmp/tt-tele-shift or tele-shift on flash.
      */
-    public final int[] gearShift = {0, 6000, 6300, 6500, 6500, 6500, 6500, 6500, 0, 0};
+    public final int[] gearShift = {0, 6000, 6300, 6400, 6400, 6400, 6400, 6400, 0, 0}; // tele43: 3rd+ 6400 (user 2026-12-03)
     public int limitRpm = 6800;
     public int barFromRpm = 0;
     public int barToRpm = 8000;
@@ -1041,21 +1048,27 @@ public final class TeleLayout {
         // shows only where the bloom is, and a slim arc of segments along the rev counter's ring
         // for the exact count. From the shift point all of it flashes with the frame.
         if (themed && bloomArt) {
-            double t = link ? Math.max(0, Math.min(1, (rpm - BLOOM_FROM) / (double) (shiftRpm - BLOOM_FROM))) : 0;
+            // tele43 (user 2026-12-03): the bloom starts early (BLOOM_FROM 4000) and grows evenly to full
+            // at BLOOM_FULL (6200, every gear); the bright layer and the character
+            // outline join at 5000; the flash still starts at the shift point
+            int full = BLOOM_FULL;
+            boolean from = link && rpm >= BLOOM_FROM;
+            double t = from ? Math.min(1, (rpm - BLOOM_FROM) / (double) Math.max(1, full - BLOOM_FROM)) : 0;
             double k = over ? (blink ? 1.0 : 0.9) : 0.12 + 0.88 * t;
             int bw = Math.max(8, (int) Math.round(2 * BLOOM_RX * k));
             int bh = Math.max(8, (int) Math.round(2 * BLOOM_RY * k));
-            int bi = add(IMAGE, BLOOM_CX - bw / 2, BLOOM_CY - bh / 2, bw, bh, WHITE, t > 0);
+            int bi = add(IMAGE, BLOOM_CX - bw / 2, BLOOM_CY - bh / 2, bw, bh, WHITE, from);
             size[bi] = SP_BLOOM;
-            // the bright layer: starts later, catches up with the dark one at the shift point
-            double th = link ? Math.max(0, Math.min(1, (rpm - BLOOM_HOT_FROM) / (double) (shiftRpm - BLOOM_HOT_FROM))) : 0;
+            // the bright layer: starts later, catches up with the dark one there
+            double th = link ? Math.max(0, Math.min(1, (rpm - BLOOM_HOT_FROM) / (double) Math.max(1, full - BLOOM_HOT_FROM))) : 0;
             double kh = over ? (blink ? 1.0 : 0.9) : 0.15 + 0.85 * th;
             int hw = Math.max(8, (int) Math.round(2 * BLOOM_RX * kh));
             int hh = Math.max(8, (int) Math.round(2 * BLOOM_RY * kh));
             int hi = add(IMAGE, BLOOM_CX - hw / 2, BLOOM_CY - hh / 2, hw, hh, WHITE, th > 0);
             size[hi] = SP_BLOOM_HOT;
-            // the sketch only with the bright layer, from BLOOM_HOT_FROM (user 2026-11-25: hidden at low rpm)
-            int ei = add(IMAGE, BLOOM_CX - SP_EMBLEM_S / 2, BLOOM_CY - SP_EMBLEM_S / 2, SP_EMBLEM_S, SP_EMBLEM_S, WHITE, th > 0 || over);
+            // the outline (sketch) from OUTLINE_FROM on, over the growing bloom
+            int ei = add(IMAGE, BLOOM_CX - SP_EMBLEM_S / 2, BLOOM_CY - SP_EMBLEM_S / 2, SP_EMBLEM_S, SP_EMBLEM_S, WHITE,
+                link && rpm >= OUTLINE_FROM || over);
             size[ei] = SP_EMBLEM;
         }
         // the theme's two chibis (pictures, so the Haldex page can leave them out)

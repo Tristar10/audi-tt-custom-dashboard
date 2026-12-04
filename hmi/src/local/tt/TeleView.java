@@ -1642,7 +1642,7 @@ public final class TeleView implements Runnable {
             return;
         }
         shiftApplied = sh;
-        int[] def = {0, 6000, 6300, 6500, 6500, 6500, 6500, 6500, 0, 0};
+        int[] def = {0, 6000, 6300, 6400, 6400, 6400, 6400, 6400, 0, 0}; // tele43
         System.arraycopy(def, 0, t.gearShift, 0, def.length);
         if (sh != null) {
             java.util.StringTokenizer tk = new java.util.StringTokenizer(sh);
@@ -1657,7 +1657,7 @@ public final class TeleView implements Runnable {
                 g++;
             }
         }
-        RgdBus.note(new StringBuffer("tele shift points: ").append(sh == null ? "default 6000 6300 6500..." : sh).toString());
+        RgdBus.note(new StringBuffer("tele shift points: ").append(sh == null ? "default 6000 6300 6400..." : sh).toString());
     }
 
     private static String readLine(File f) {
