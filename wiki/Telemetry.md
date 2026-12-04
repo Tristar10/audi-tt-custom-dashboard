@@ -474,6 +474,17 @@ added was the version-49 `WavePlayerMaster$DSIWavePlayerListenerImpl` (the wave 
 replacing a version-49 class also hung navigation in v5 (map Context). tele38 = tele37 without that
 override (`patchWaveSpy` off); the sound lab works the same, only the native answers are not logged.
 
+### tele48: owners follow who reads the value (2026-12-04)
+
+The powertrain board (mqbtelemetryreader) is OBD-only: rpm, pedal and the temperatures reach it from
+OpenHaldex over ESP-NOW (OHT1, ~25 Hz), so owning them there added a hop. tele48 table (user gave
+me discretion): powertrain board 8 boost, 13 gear, 30 torque, 31 selector, 32 timing, 33 knock;
+OpenHaldex everything else, 1 rpm, 3 pedal, 5-7 temps included. 18 oil pressure dropped (not
+readable on this car). Asked: OpenHaldex to put 1/3/5/6/7 back on TTG1 at 20 Hz (v1.1.41 had
+removed them; a 40 Hz rpm/pedal frame only after the watchdog-reset cause is known); PT board to
+send only its OBD set at 25 Hz datagrams, boost every datagram, gear/selector polled ~5 Hz with
+the freed OBD slots going to boost, oil pressure polling stopped.
+
 ### tele47: one owner board per channel (2026-12-04)
 
 User decision: restructure before measuring rates or reworking glide; no backup copies. Each

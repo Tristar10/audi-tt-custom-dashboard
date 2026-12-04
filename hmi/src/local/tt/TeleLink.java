@@ -26,7 +26,7 @@ import java.net.InetAddress;
  * tele-key (slot 0) and the powertrain board with key + 1 (slot 1, mqbtelemetryreader). Each is acked
  * at its own address and port with its own seq/rx/lost. tele47 (user 2026-12-04): every channel has
  * one owner board (OWNER) and is read only from it, no fallback and no switching between boards: the
- * powertrain board owns the engine channels, OpenHaldex the rest. Commands (TTC1) go only to slot 0;
+ * powertrain board owns its OBD values, OpenHaldex the rest (tele48). Commands (TTC1) go only to slot 0;
  * the powertrain board never gets one.
  *   TTQ1 stats query (any hotspot client, e.g. OpenHaldex for its phone app): "TTQ1" -> one datagram
  *        "TTS1" + JSON text, see stats(). Read-only.
@@ -42,13 +42,15 @@ final class TeleLink implements Runnable {
     /** No datagram for this long: the link is down. */
     static final long LINK_MS = 2000L;
     /**
-     * tele47: the owner board of each channel (0 OpenHaldex, 1 powertrain board). Powertrain: 1 rpm,
-     * 3 pedal, 5 coolant, 6 oil, 7 intake air, 8 boost, 13 gear, 18 oil pressure, 30 engine torque,
-     * 31 selector, 32 timing, 33 knock. Everything else OpenHaldex.
+     * The owner board of each channel (0 OpenHaldex, 1 powertrain board), tele48 (2026-12-04): each
+     * value from the board that reads it. The powertrain board polls OBD: 8 boost, 13 gear, 30 engine
+     * torque, 31 selector, 32 timing, 33 knock. OpenHaldex decodes CAN: everything else, rpm, pedal and
+     * the temperatures included (the powertrain board only relayed those from OpenHaldex over
+     * ESP-NOW). Oil pressure (18) is not read on this car.
      */
     private static final int[] OWNER = new int[CHANNELS];
     static {
-        int[] pt = {1, 3, 5, 6, 7, 8, 13, 18, 30, 31, 32, 33};
+        int[] pt = {8, 13, 30, 31, 32, 33};
         for (int k = 0; k < pt.length; k++) {
             OWNER[pt[k]] = 1;
         }
