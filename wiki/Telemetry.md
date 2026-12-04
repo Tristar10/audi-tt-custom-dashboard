@@ -134,7 +134,8 @@ ports, probing and TTA1, acked at each sender's own address and port with its ow
 powertrain board sends 1, 3, 5, 6, 7, 8, 13, 18, 31 and **30 = engine actual torque Nm**
 (MO_Mom_Ist_Summe; 4 stays DSG input torque), each only while fresh (< 500 ms), and keepalives
 with no entries. Per channel the head unit uses the powertrain value while that board carried
-that channel in the last 1.5 s, else OpenHaldex's. TTC1 commands go only to OpenHaldex.
+that channel in the last 1.5 s, else OpenHaldex's (until tele46; tele47 reads each channel only from
+its owner board). TTC1 commands go only to OpenHaldex.
 
 **TTQ1 stats query (tele33).** Any hotspot client sends the 4 bytes `TTQ1` to the receiver's
 port and gets one datagram: `TTS1` followed by JSON (meant for OpenHaldex to pass on to its phone
@@ -472,6 +473,18 @@ connection held from 800 rpm below the shift point: `tele shiftbeep hold touchpa
 added was the version-49 `WavePlayerMaster$DSIWavePlayerListenerImpl` (the wave player answer log);
 replacing a version-49 class also hung navigation in v5 (map Context). tele38 = tele37 without that
 override (`patchWaveSpy` off); the sound lab works the same, only the native answers are not logged.
+
+### tele47: one owner board per channel (2026-12-04)
+
+User decision: restructure before measuring rates or reworking glide; no backup copies. Each
+channel is read only from its owner (`TeleLink.OWNER`), no fallback, no switching:
+- Powertrain board (key 1): 1 rpm, 3 pedal, 5 coolant, 6 oil, 7 intake air, 8 boost, 13 gear,
+  18 oil pressure, 30 engine torque, 31 selector, 32 timing, 33 knock. Asked for rpm/pedal/boost
+  at 40-50 Hz, gear/selector/torque 20 Hz, temps ~2 Hz.
+- OpenHaldex (key 0): everything else (2 speed, 4 DSG input torque, 10-12, 16, 19-24, 60-62), 20 Hz;
+  asked to stop sending the engine channels to free loop time for control + BLE.
+Board sessions were sent their parts 2026-12-04; replies pending. Later: capture timestamp on fast
+samples, low-lag glide, rate measurement.
 
 ### tele46: demo holds the sound connection (2026-12-03)
 

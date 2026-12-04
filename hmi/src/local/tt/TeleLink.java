@@ -24,9 +24,10 @@ import java.net.InetAddress;
  *   TTR1 reply to a TTC1 command: "TTR1" key u32, seq u16, result u8, active u8, version u16.
  * Two senders (tele33, agreed with the board sessions 2026-11-29/30): OpenHaldex with the key from
  * tele-key (slot 0) and the powertrain board with key + 1 (slot 1, mqbtelemetryreader). Each is acked
- * at its own address and port with its own seq/rx/lost. Per channel the powertrain value wins while
- * that board carried that channel within STALE_MS, else OpenHaldex's. Commands (TTC1) go only to
- * slot 0; the powertrain board never gets one.
+ * at its own address and port with its own seq/rx/lost. tele47 (user 2026-12-04): every channel has
+ * one owner board (OWNER) and is read only from it, no fallback and no switching between boards: the
+ * powertrain board owns the engine channels, OpenHaldex the rest. Commands (TTC1) go only to slot 0;
+ * the powertrain board never gets one.
  *   TTQ1 stats query (any hotspot client, e.g. OpenHaldex for its phone app): "TTQ1" -> one datagram
  *        "TTS1" + JSON text, see stats(). Read-only.
  *
@@ -40,6 +41,18 @@ final class TeleLink implements Runnable {
     static final long STALE_MS = 1500L;
     /** No datagram for this long: the link is down. */
     static final long LINK_MS = 2000L;
+    /**
+     * tele47: the owner board of each channel (0 OpenHaldex, 1 powertrain board). Powertrain: 1 rpm,
+     * 3 pedal, 5 coolant, 6 oil, 7 intake air, 8 boost, 13 gear, 18 oil pressure, 30 engine torque,
+     * 31 selector, 32 timing, 33 knock. Everything else OpenHaldex.
+     */
+    private static final int[] OWNER = new int[CHANNELS];
+    static {
+        int[] pt = {1, 3, 5, 6, 7, 8, 13, 18, 30, 31, 32, 33};
+        for (int k = 0; k < pt.length; k++) {
+            OWNER[pt[k]] = 1;
+        }
+    }
 
     private static final Object LOCK = new Object();
     /** Senders: 0 OpenHaldex (key), 1 powertrain board (key + 1). */
@@ -408,8 +421,8 @@ final class TeleLink implements Runnable {
             // flags bit 0: that board's test pattern (OpenHaldex v1.1.22), set on every packet of it
             t.testData = (up0 && (lastFlags[0] & 1) != 0) || (up1 && (lastFlags[1] & 1) != 0);
             for (int i = 0; i < CHANNELS; i++) {
-                // per channel: the powertrain board's value while it carried this channel lately
-                int sl = fresh(1, i, now) ? 1 : 0;
+                // tele47: per channel only its owner board (no fallback, no switching)
+                int sl = OWNER[i];
                 t.val[i] = VAL[sl][i];
                 t.has[i] = fresh(sl, i, now);
             }
