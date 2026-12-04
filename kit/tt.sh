@@ -589,10 +589,10 @@ tele)
                    if test -f $K/$f.rgba; then say "  $f $(ls -l $K/$f.rgba | awk '{print $5}')"; else say "  $f MISSING"; fi
                done
                say '== switches'
-               for f in tt-tele-on tt-tele-off tt-tele-demo tt-tele-theme tt-tele-glide-off tt-tele-shadows-off tt-tele-keys-off tt-tele-tick; do
+               for f in tt-tele-on tt-tele-off tt-tele-demo tt-tele-theme tt-tele-glide-off tt-tele-shadows-off tt-tele-keys-off tt-tele-tick tt-tele-catch; do
                    test -f /tmp/$f && say "  /tmp/$f"
                done
-               for f in tele-theme tele-glide-off tele-shadows-off tele-tick; do test -f $K/$f && say "  flash $K/$f"; done
+               for f in tele-theme tele-glide-off tele-shadows-off tele-tick tele-catch; do test -f $K/$f && say "  flash $K/$f"; done
                say '== hotspot clients (the board should be listed)'
                uaputl sta_list 2>/dev/null || say '  uaputl not found or no clients'
                say '== link and frame rate (last lines)'
@@ -618,11 +618,17 @@ tele)
                [0-9]*) echo "$3" > /tmp/tt-tele-tick; say "Tick $3 ms (10-100) within 1 s, until restart. Check: sh tt.sh tele stats";;
                *) say 'Usage: sh tt.sh tele tick 16|20|25|33|N | auto | save'; exit 2;; esac;;
         glide) case "${3:-}" in
-               on|boot) rm -f /tmp/tt-tele-glide-off /tmp/tt-tele-glide; if test -f $K/tele-glide-off || test -f $K/tele-glide; then rw; rm -f $K/tele-glide-off $K/tele-glide; ro; fi
+               on|boot) rm -f /tmp/tt-tele-glide-off /tmp/tt-tele-glide /tmp/tt-tele-catch; if test -f $K/tele-glide-off || test -f $K/tele-glide || test -f $K/tele-catch; then rw; rm -f $K/tele-glide-off $K/tele-glide $K/tele-catch; ro; fi
                   say 'Glide on (the default since tele41): gauges move smoothly between data updates (about 50 ms behind).';;
-               off) touch /tmp/tt-tele-glide-off; say 'Glide off until the next start.';;
-               boot-off) rw; touch $K/tele-glide-off; ro; say 'Glide off at every start.';;
-               *) say 'Usage: sh tt.sh tele glide on | off | boot-off   (on is the default)'; exit 2;; esac;;
+               off) touch /tmp/tt-tele-glide-off; rm -f /tmp/tt-tele-catch; say 'Glide off until the next start.'; test -f $K/tele-catch && say "Note: catch-up is saved on flash and still wins: sh tt.sh tele glide catch off";;
+               boot-off) rw; touch $K/tele-glide-off; rm -f $K/tele-catch; ro; rm -f /tmp/tt-tele-catch; say 'Glide off at every start.';;
+               catch) case "${4:-}" in # tele51: catch-up instead of the glide
+                      ""|auto) echo auto > /tmp/tt-tele-catch; say 'Catch-up on (within 1 s, until restart): each gauge reaches a new value within one drawn frame. Check: sh tt.sh tele stats';;
+                      save) if test -f /tmp/tt-tele-catch; then rw; cp /tmp/tt-tele-catch $K/tele-catch; ro; say "Catch-up $(cat $K/tele-catch) at every start."; else say 'Nothing set: sh tt.sh tele glide catch first.'; exit 1; fi;;
+                      off) rm -f /tmp/tt-tele-catch; if test -f $K/tele-catch; then rw; rm -f $K/tele-catch; ro; fi; say 'Catch-up off (back to the glide on/off setting).';;
+                      [0-9]*) echo "$4" > /tmp/tt-tele-catch; say "Catch-up on, $4 ms (5-200; else auto), within 1 s, until restart.";;
+                      *) say 'Usage: sh tt.sh tele glide catch [auto|MS] | catch save | catch off'; exit 2;; esac;;
+               *) say 'Usage: sh tt.sh tele glide on | off | boot-off | catch [auto|MS|save|off]   (on is the default)'; exit 2;; esac;;
         car|pictures) for f in hx-car-up hx-car-side strip-track strip-lit strip-red notch-glow sp-chibi-white sp-chibi-doll sp-bloom sp-emblem sp-bloom-hot; do
                if test -f /tmp/$f.rgba; then rw; cp /tmp/$f.rgba $K/$f.rgba; ro; say "Installed $f.rgba."; fi
              done; say 'Car, strip and glow pictures installed: restart the MMI to load them.';;
@@ -700,7 +706,7 @@ tele)
                on) rw; touch $K/tele-on; ro; say 'Autocross view on at every MMI start.';;
                off) rw; rm -f $K/tele-on; ro; say 'Autocross view no longer on at start.';;
                *) say 'Usage: sh tt.sh tele boot on | off'; exit 2;; esac;;
-        *) say 'Usage: sh tt.sh tele on | off | demo on|off | ui open|up|down|press|back|page | glide on|off|boot-off | tick N|auto|save | pictures | theme on|off|boot|install | selftest | check | stats [N] | shadows on|off|boot-off | shift [RPM1 RPM2 ...|save|off] | keys trace|toggle N|save N | beep N|navi C T|own CL C T|hold CL C|tap T|release|ring|tts T | beeps | soundlab | shiftbeep loop CL C R|N|navi C T|own CL C T|hold CL C T|save|off | shiftsound install|restore | sounds | probe on|img|off | rot deg|-deg|rad|-rad|off | boot on|off'
+        *) say 'Usage: sh tt.sh tele on | off | demo on|off | ui open|up|down|press|back|page | glide on|off|boot-off|catch [MS|save|off] | tick N|auto|save | pictures | theme on|off|boot|install | selftest | check | stats [N] | shadows on|off|boot-off | shift [RPM1 RPM2 ...|save|off] | keys trace|toggle N|save N | beep N|navi C T|own CL C T|hold CL C|tap T|release|ring|tts T | beeps | soundlab | shiftbeep loop CL C R|N|navi C T|own CL C T|hold CL C T|save|off | shiftsound install|restore | sounds | probe on|img|off | rot deg|-deg|rad|-rad|off | boot on|off'
            say "   now: $(test -e /tmp/tt-tele-on && echo on || (test -e $K/tele-on && ! test -e /tmp/tt-tele-off && echo on || echo off)), demo $(test -e /tmp/tt-tele-demo && echo on || echo off), probe $(cat /tmp/tt-tele-probe 2>/dev/null || echo off), tilt $(cat /tmp/tt-tele-rot 2>/dev/null || echo -deg)"
            exit 2;;
     esac

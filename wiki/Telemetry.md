@@ -474,6 +474,20 @@ added was the version-49 `WavePlayerMaster$DSIWavePlayerListenerImpl` (the wave 
 replacing a version-49 class also hung navigation in v5 (map Context). tele38 = tele37 without that
 override (`patchWaveSpy` off); the sound lab works the same, only the native answers are not logged.
 
+### tele51: catch-up instead of the glide (2026-12-04, off by default)
+
+The glide always showed values one whole sample late (about 40 ms at 25 Hz). Catch-up
+(`TeleGlide.catchUp`) moves each moving gauge in a straight line from where it is shown now to the
+new sample, timed from that sample's arrival (`TeleLink.rxAt`), and gets there within one tick
+(`auto`) or a set time, then holds. So it adds at most one drawn frame of lag. In the demo there are
+no arrival times, so a changed value starts the move.
+
+- `sh tt.sh tele glide catch [auto|MS]`, `catch save`, `catch off` (files `/tmp/tt-tele-catch`,
+  `/mnt/app/root/tt/tele-catch`; MS 5-200). Catch-up wins over the glide; `glide on`, `off` and
+  `boot-off` clear it.
+- `tele stats` ends the timing part with `motion catch auto|N / glide / off`.
+- Not tried on the car yet. Jar a34452e3; the kit sheet replaces tele50's.
+
 ### tele50: receive gaps logged with the board's uptime (2026-12-04)
 
 For OpenHaldex's Wi-Fi stalls (v1.1.46: STA b/g only, radio restart after ~1.5 s of refused sends,

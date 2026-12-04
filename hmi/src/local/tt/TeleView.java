@@ -55,6 +55,8 @@ import de.esolutions.hmi.widgets.audi.base.eal.TextureDescription;
  *   /tmp/tt-tele-shadows-off  2026-11-25: no text, bar and icon shadows (or /mnt/app/root/tt/tele-shadows-off)
  *   /tmp/tt-tele-glide-off  tele41: glide (TeleGlide) is on by default; this file, or
  *                        /mnt/app/root/tt/tele-glide-off, turns it off
+ *   /tmp/tt-tele-catch   tele51: catch-up instead of the glide (or /mnt/app/root/tt/tele-catch): "auto"
+ *                        (one tick) or ms 5-200; each gauge reaches a new sample within that time
  *   /tmp/tt-tele-probe   tele8 probe instead of the view: the painted rev strip (TeleStrip), the
  *                        lit picture cut by a clip rectangle at the rpm. "grp" (default): the clip
  *                        on a group holding the picture; "img": on the picture itself
@@ -113,6 +115,12 @@ public final class TeleView implements Runnable {
     private static final File GLIDE_OFF_FLASH = new File(DIR, "tele-glide-off");
     private static volatile boolean glide;
     private static final TeleGlide GLIDE = new TeleGlide();
+    /** tele51: catch-up switch: -1 off, 0 auto (one tick), else ms. Wins over the glide. */
+    private static final File CATCH_RAM = new File("/tmp/tt-tele-catch");
+    private static final File CATCH_FLASH = new File(DIR, "tele-catch");
+    private static volatile int catchMs = -1;
+    private static final long[] CATCH_AT = new long[TeleGlide.CH.length];
+    private static boolean catchLive;
     /** tele49: tick period in ms (10-100) from these files; none = auto (33 ms fast, 50 ms otherwise). */
     private static final File TICK_RAM = new File("/tmp/tt-tele-tick");
     private static final File TICK_FLASH = new File(DIR, "tele-tick");
@@ -281,6 +289,10 @@ public final class TeleView implements Runnable {
                 }
                 boolean show = on && mapNow;
                 if (!show) {
+                    if (catchLive) {
+                        GLIDE.reset(); // tele51: start fresh when the view comes back
+                        catchLive = false;
+                    }
                     String ls = TeleSound.loopStop(); // no shift sound while the view is off
                     if (ls != null) {
                         RgdBus.note(ls);
@@ -297,8 +309,23 @@ public final class TeleView implements Runnable {
                     } else {
                         TeleLink.snapshot(layout, now);
                     }
-                    if (glide) {
-                        GLIDE.apply(layout, now, false);
+                    int cm = catchMs;
+                    if (cm >= 0) {
+                        // tele51: catch-up, timed from each sample's arrival
+                        for (int k = 0; k < CATCH_AT.length; k++) {
+                            CATCH_AT[k] = demo ? 0L : TeleLink.rxAt(TeleGlide.CH[k]);
+                        }
+                        int span = cm > 0 ? cm : tickMs > 0 ? tickMs : fastTick ? 33 : 50;
+                        GLIDE.catchUp(layout, now, CATCH_AT, span);
+                        catchLive = true;
+                    } else {
+                        if (catchLive) {
+                            GLIDE.reset();
+                            catchLive = false;
+                        }
+                        if (glide) {
+                            GLIDE.apply(layout, now, false);
+                        }
                     }
                     TeleLink.demoLink = demo;
                     if (UI_FILE.exists()) {
@@ -805,6 +832,8 @@ public final class TeleView implements Runnable {
                 .append(tBuild / Math.max(1L, statJobs)).append(" max ").append(tBuildMax).append(", queue avg ")
                 .append(tQueue / Math.max(1L, statJobs)).append(" max ").append(tQueueMax).append(", rpm age avg ")
                 .append(tAgeN > 0 ? Long.toString(tAge / tAgeN) : "-").append(" max ").append(tAgeMax)
+                .append(", motion ").append(catchMs > 0 ? "catch ".concat(Integer.toString(catchMs)) : catchMs == 0
+                    ? "catch auto" : glide ? "glide" : "off")
                 .append(" | ").append(TeleLink.rxStats()).toString();
             tBuild = 0;
             tBuildMax = 0;
@@ -1543,6 +1572,20 @@ public final class TeleView implements Runnable {
             tv = 0;
         }
         tickMs = tv < 10 || tv > 100 ? 0 : tv;
+        String cl = readLine(CATCH_RAM);
+        if (cl == null) {
+            cl = readLine(CATCH_FLASH);
+        }
+        int cv = -1;
+        if (cl != null || CATCH_RAM.exists() || CATCH_FLASH.exists()) {
+            try {
+                cv = cl == null ? 0 : Integer.parseInt(cl.trim());
+            } catch (NumberFormatException e) {
+                cv = 0;
+            }
+            cv = cv < 5 || cv > 200 ? 0 : cv;
+        }
+        catchMs = cv;
         shadows = !(SHADOWS_OFF_RAM.exists() || SHADOWS_OFF_FLASH.exists());
         if (!themeOn) {
             THEME[0] = null;

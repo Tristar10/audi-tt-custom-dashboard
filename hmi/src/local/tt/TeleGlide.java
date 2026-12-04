@@ -17,6 +17,65 @@ public final class TeleGlide {
     private final double[] cur = new double[TeleLayout.CHANNELS];
     private long prevAt;
     private long curAt;
+    // tele51 catch-up state, per channel
+    private final double[] shown = new double[TeleLayout.CHANNELS];
+    private final double[] from = new double[TeleLayout.CHANNELS];
+    private final double[] to = new double[TeleLayout.CHANNELS];
+    private final long[] segAt = new long[TeleLayout.CHANNELS];
+    private final long[] seenAt = new long[TeleLayout.CHANNELS];
+    private final boolean[] live = new boolean[TeleLayout.CHANNELS];
+
+    /** tele51: forget the catch-up positions (view hidden, or catch-up turned off). */
+    public void reset() {
+        for (int i = 0; i < live.length; i++) {
+            live[i] = false;
+        }
+    }
+
+    /**
+     * tele51 catch-up: when a new sample of a channel arrives, the shown value goes in a straight
+     * line from where it is now to the new value within ms, timed from the sample's arrival, then
+     * holds. at[k]: arrival time of the sample of CH[k] (0: unknown, e.g. demo; then a changed
+     * value counts as a new sample, timed from now). Call once per tick after the layout's values
+     * were filled in.
+     */
+    public void catchUp(TeleLayout t, long now, long[] at, int ms) {
+        double span = ms < 1 ? 1.0 : (double) ms;
+        for (int k = 0; k < CH.length; k++) {
+            int ch = CH[k];
+            if (!t.has[ch]) {
+                live[ch] = false;
+                continue;
+            }
+            int v = t.val[ch];
+            long a = at[k];
+            if (!live[ch]) {
+                live[ch] = true;
+                shown[ch] = v;
+                from[ch] = v;
+                to[ch] = v;
+                segAt[ch] = now;
+                seenAt[ch] = a;
+                continue;
+            }
+            boolean fresh = a > 0 ? a != seenAt[ch] : v != to[ch];
+            if (fresh) {
+                from[ch] = shown[ch];
+                to[ch] = v;
+                segAt[ch] = a > 0 && a <= now ? a : now;
+                seenAt[ch] = a;
+            }
+            double f = (now - segAt[ch]) / span;
+            if (f >= 1.0) {
+                shown[ch] = to[ch];
+            } else if (f > 0.0) {
+                shown[ch] = from[ch] + (to[ch] - from[ch]) * f;
+            } else {
+                shown[ch] = from[ch];
+            }
+            t.val[ch] = (int) Math.round(shown[ch]);
+        }
+    }
 
     /**
      * Call once per tick after the layout's values were filled in. sample: true when the caller
