@@ -476,6 +476,20 @@ override (`patchWaveSpy` off); the sound lab works the same, only the native ans
 
 ### tele48: owners follow who reads the value (2026-12-04)
 
+**Glide off, RaceChrono first (user, 2026-12-04).** For the road test the glide is off
+(`sh tt.sh tele glide boot-off`, the tele41 switch; read every second, no restart), so values show as
+they arrive; frame rates are looked at later. The powertrain board's channels and poll rates also
+feed RaceChrono, so they are not cut or slowed to offload the board.
+
+**Where the car's own feed comes from** (traced in the firmware files, 2026-12-04): CAN, then the IOC
+chip (`V850app_MQBTT.bin`, CAN + BAP), then the RCC board (QNX, its `mib_vehicle_car` service is the
+DSI server), then the Java proxy `DSICarVehicleStatesProxy` on the main processor, then `TeleVehicle`.
+The head unit sees no raw CAN, and the OBD port sits behind the gateway (no broadcast frames there).
+The DSI has no rate setting (~10 Hz); its only method is `setCarMenuState(boolean)`, which the stock
+`MenuStateComponentEvo` sends while a car menu is visible. Parked check: open a stock Car menu and
+watch the probe's update count. The mid data also has `currentGear` and
+`automaticGearShiftTransMode` (display use only, if ever; see RaceChrono above).
+
 The powertrain board (mqbtelemetryreader) is OBD-only: rpm, pedal and the temperatures reach it from
 OpenHaldex over ESP-NOW (OHT1, ~25 Hz), so owning them there added a hop. tele48 table (user gave
 me discretion): powertrain board 8 boost, 13 gear, 30 torque, 31 selector, 32 timing, 33 knock;
