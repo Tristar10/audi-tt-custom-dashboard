@@ -166,7 +166,7 @@ final class TeleLink implements Runnable {
         for (int i = 0; i < n; i++) {
             int sl = info[i] >>> 16;
             long dd = at[i] - up[i];
-            if (sl < 2 && dd < minD[sl]) {
+            if (sl < 2 && up[i] != 0 && dd < minD[sl]) { // tele54: a board without ch 60 has no delay
                 minD[sl] = dd;
             }
         }
@@ -188,22 +188,26 @@ final class TeleLink implements Runnable {
             int seq = info[i] & 0xFFFF;
             cnt[sl]++;
             long gap = prevAt[sl] > 0 ? at[i] - prevAt[sl] : -1;
-            int bgap = prevAt[sl] > 0 ? up[i] - prevUp[sl] : -1;
-            long del = at[i] - up[i] - minD[sl];
+            boolean hasUp = up[i] != 0;
+            int bgap = prevAt[sl] > 0 && hasUp ? up[i] - prevUp[sl] : -1;
+            long del = hasUp ? at[i] - up[i] - minD[sl] : -1;
             if (gap >= 0) {
                 gapH[sl][bucket(gap)]++;
                 if (gap > gapMax[sl]) {
                     gapMax[sl] = gap;
                 }
             }
-            delH[sl][bucket(del)]++;
-            if (del > delMax[sl]) {
-                delMax[sl] = del;
+            if (hasUp) {
+                delH[sl][bucket(del)]++;
+                if (del > delMax[sl]) {
+                    delMax[sl] = del;
+                }
             }
             prevAt[sl] = at[i];
             prevUp[sl] = up[i];
             rows.append(at[i] - from).append(' ').append(sl == 0 ? "OH" : "PT").append(' ').append(seq).append(' ')
-                .append(gap).append(' ').append(bgap).append(' ').append(del).append(' ')
+                .append(gap).append(' ').append(hasUp ? Integer.toString(bgap) : "-").append(' ')
+                .append(hasUp ? Long.toString(del) : "-").append(' ')
                 .append(rpm[i] < 0 ? "-" : Integer.toString((rpm[i] + 500) / 1000)).append('\n');
         }
         StringBuffer b = new StringBuffer(rows.length() + 600);
@@ -669,13 +673,38 @@ final class TeleLink implements Runnable {
     }
 
     /** Fake values for a parked test without OpenHaldex: slow sweeps on every channel. */
+    /** tele54: sh tt.sh tele demo sweep: 1st-gear pulls through the shift point, every 5 s. */
+    static volatile boolean demoSweep;
+
+    /** tele54 demo sweep rpm: 1500 idle, up at 5000 rpm/s to the limiter, 1 s there, down, again. */
+    static int sweepRpm(long now) {
+        long c = now % 5000L;
+        if (c < 1200L) {
+            return 1500;
+        }
+        c -= 1200L;
+        if (c < 1080L) {
+            return (int) (1500L + c * 5L);
+        }
+        c -= 1080L;
+        if (c < 1000L) {
+            return 6800 + (int) (c % 100L) * 3 / 2;
+        }
+        c -= 1000L;
+        if (c < 600L) {
+            return (int) (6900L - c * 9L);
+        }
+        return 1500;
+    }
+
     static void demo(TeleLayout t, long now) {
         double s = (Math.sin(now / 1400.0) + 1.0) / 2.0;
         double f = (Math.sin(now / 900.0) + 1.0) / 2.0;
         t.link = true;
         t.rateHz = 20;
-        put(t, TeleLayout.CH_RPM, 900 + 6200 * s);
-        put(t, TeleLayout.CH_GEAR, 2 + (int) (s * 3.99));
+        boolean sw = demoSweep;
+        put(t, TeleLayout.CH_RPM, sw ? sweepRpm(now) : 900 + 6200 * s);
+        put(t, TeleLayout.CH_GEAR, sw ? 1 : 2 + (int) (s * 3.99));
         put(t, TeleLayout.CH_PEDAL, 100 * s);
         put(t, TeleLayout.CH_BRAKE, 60 * (1 - f) * (1 - s));
         put(t, TeleLayout.CH_BOOST, -60 + 200 * s);

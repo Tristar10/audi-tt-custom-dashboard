@@ -22,6 +22,10 @@ final class TeleShift implements Runnable {
     /** Start rpm and ringtone id (TeleView.shiftTone's parsed "loop" switch). */
     static volatile int red = 6200;
     static volatile int tone = 8;
+    /** tele54: quiet mode (fade the silently repeating sound in, instead of starting the ringtone). */
+    static volatile boolean quiet;
+    /** tele54: demo sweep: the feeder thread hands the demo rpm over at 50 Hz, like the board. */
+    static volatile boolean demoFeed;
 
     private static final Object LOCK = new Object();
     private static int rpm;
@@ -42,6 +46,24 @@ final class TeleShift implements Runnable {
         thread.setDaemon(true);
         thread.setPriority(Thread.MAX_PRIORITY);
         thread.start();
+        Thread feed = new Thread(new Runnable() {
+            public void run() {
+                for (;;) {
+                    try {
+                        Thread.sleep(20L);
+                        if (demoFeed && live) {
+                            long now = System.currentTimeMillis();
+                            rpm(TeleLink.sweepRpm(now) * 1000, now);
+                        }
+                    } catch (Throwable t) {
+                        // keep feeding
+                    }
+                }
+            }
+        }, "tt-tele-demofeed");
+        feed.setDaemon(true);
+        feed.setPriority(Thread.MAX_PRIORITY);
+        feed.start();
     }
 
     /** Receive thread, each frame that carries rpm (value x 1000). Never blocks. */
@@ -75,10 +97,11 @@ final class TeleShift implements Runnable {
                 }
                 int rr = (r + 500) / 1000;
                 int rd = red;
-                boolean loop = TeleSound.looping();
+                boolean q = quiet;
+                boolean loop = q ? TeleSound.quietLoud() : TeleSound.shiftLooping(); // tele54: only its own sound
                 if (!loop && rr > 0 && rr >= rd) {
                     long t0 = System.currentTimeMillis();
-                    String s = TeleSound.loopStart(tone);
+                    String s = q ? TeleSound.quietUp() : TeleSound.loopStart(tone);
                     if (s != null) {
                         long t1 = System.currentTimeMillis();
                         RgdBus.note(new StringBuffer("tele shift sound at ").append(rr).append(" rpm (from ").append(rd)
@@ -87,7 +110,7 @@ final class TeleShift implements Runnable {
                     }
                 } else if (loop && rr < rd - 100) {
                     RgdBus.note(new StringBuffer("tele shift sound off at ").append(rr).append(" rpm (on receipt): ")
-                        .append(TeleSound.loopStop()).toString());
+                        .append(q ? TeleSound.quietDown() : TeleSound.shiftLoopStop()).toString());
                 }
             } catch (Throwable t) {
                 RgdBus.note(new StringBuffer("tele shift thread error ").append(String.valueOf(t)).toString());

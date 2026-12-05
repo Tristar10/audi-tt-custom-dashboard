@@ -474,6 +474,39 @@ added was the version-49 `WavePlayerMaster$DSIWavePlayerListenerImpl` (the wave 
 replacing a version-49 class also hung navigation in v5 (map Context). tele38 = tele37 without that
 override (`patchWaveSpy` off); the sound lab works the same, only the native answers are not logged.
 
+### tele54: demo sweep through the shift-sound path, quiet shift sound, flash on its switch moments (2026-12-05)
+
+Run4 (tele53, 2026-12-05; CarPlay navigation was running on part of the drive):
+- The shift sound is now decided on time: 1st-gear pull, 6231 rpm, 1 ms after the frame. The ringtone
+  then reported "playing" 160 ms after the call (at ~5000 rpm/s that is ~800 rpm), and connection 87
+  took 600-770 ms to fade in (ready ~60 ms before 6200).
+- Quiet start: the ringtone repeating on a requested, not faded-in connection was silent (user).
+  `unmute` was never tested: tele53 released the connection at once (5 s fade timeout counted from the
+  start). Two more tele53 bugs: TeleShift stopped the lab's ringtone; the shift logic released a manual
+  `hold` after 14 ms.
+- System log: the ringtone opens no nvaudio path (played off the MMX's NVIDIA audio); music is
+  mm-renderer on MPL1 (200 ms pre-roll); CarPlay prompts are dio_manager on ANN3, routed to
+  TDM1_OUT_ANN1 once CarPlay audio starts. The audio-channel test was invalid: `nvaudio_play -v` takes a
+  value, so `-f` was never parsed.
+- Layer test: `dmminimal 61` drew over our view (layer 16) and under the cluster's tach, as hoped.
+- Rest pause off: no difference the user could see. Run4's 30 s receive log ran while standing.
+- Classic flash felt uneven: blink = (now / 100) % 2, sampled by frames every 50-65 ms that wait 0-60 ms
+  in the HMI queue, so single phases lasted 50-150 ms.
+
+Changes:
+- Flash: while the lights flash, ticks are aimed at a 50 ms grid; the layout is built for the moment it
+  will show (`layout.now` = grid point; lead = recent queue wait + build time, max 60 ms, in the stats
+  line as "flash lead").
+- `sh tt.sh tele demo sweep`: 1st gear, 1500 rpm, up at 5000 rpm/s to the limiter, 1 s there, down, every
+  5 s. A feeder thread hands the demo rpm to TeleShift at 50 Hz, the same path as the board's rpm.
+- `sh tt.sh tele shiftbeep quiet [CL CONN TONE RPM]`: QUIET mode in TeleSound (request only, ringtone
+  repeating silently once started, `fadeToConnection` at the shift point, release below it, armed again
+  on the next frame). The fade-in log line gives "N ms after unmute".
+- Fixes: unmute timeout from the unmute; TeleShift and the view-off stop only touch the shift sound's own
+  loop; the shift logic only releases a hold it made.
+- `sh tt.sh tele rxlog auto [S]`: the trace starts when the speed passes 15 km/h. The trace shows "-"
+  for a board that has sent no ch 60 (run4's powertrain "delay" was that, not the board).
+
 ### tele53: shift sound on receipt, quiet-start test, HMI rest-pause switch, receive trace (2026-12-04)
 
 Findings that led here (run3, tele52 + OpenHaldex v1.1.50):

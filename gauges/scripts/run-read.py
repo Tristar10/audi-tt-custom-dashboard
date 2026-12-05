@@ -33,7 +33,7 @@ def rxlog(path):
     for ln in lines[2:]:
         f = ln.split()
         if len(f) == 7 and f[1] in ("OH", "PT"):
-            frames.append((int(f[0]), f[1], int(f[3]), int(f[5]), f[6]))
+            frames.append((int(f[0]), f[1], int(f[3]), None if f[5] == "-" else int(f[5]), f[6]))
     jobs = []
     for ln in drawn.splitlines()[1:]:
         f = ln.split()
@@ -47,11 +47,11 @@ def rxlog(path):
         for b in ("PT", "OH"):
             fr = [x for x in frames if x[1] == b and w <= x[0] < w + 5000]
             gaps = [x[2] for x in fr if x[2] >= 0]
-            dels = [x[3] for x in fr]
+            dels = [x[3] for x in fr if x[3] is not None]  # tele54: "-" = the board sent no ch 60
             rpms += [int(x[4]) for x in fr if x[4] != "-"]
             if fr:
                 cells.append("%s %3d %s/%s/%s %s/%s" % (b, len(fr), pct(gaps, 50), pct(gaps, 95), max(gaps or [0]),
-                                                       pct(dels, 95), max(dels)))
+                                                       pct(dels, 95), max(dels or ["-"])))
         jb = [x for x in jobs if w <= x[0] < w + 5000]
         q = [x[1] for x in jb]
         rpm_txt = "%d-%d" % (min(rpms), max(rpms)) if rpms else "-"

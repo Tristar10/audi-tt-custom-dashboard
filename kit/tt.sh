@@ -494,8 +494,10 @@ tele)
         off) rm -f /tmp/tt-tele-on; touch /tmp/tt-tele-off; say 'Autocross view off.';;
         demo) case "${3:-on}" in
                on) touch /tmp/tt-tele-demo; say 'Demo values on: sweeping fake data, no OpenHaldex needed.';;
+               sweep) echo sweep > /tmp/tt-tele-demo; say 'Demo sweep (tele54): 1st-gear pulls at 5000 rpm/s through the shift point every 5 s; the shift sound runs as on the road.'
+                      say 'Log: grep "tele shift\|tele sound" /tmp/tt-rgd.log | tail -20   Stop: sh tt.sh tele demo off';;
                off) rm -f /tmp/tt-tele-demo; tele_free; say 'Demo values off: live OpenHaldex data.';;
-               *) say 'Usage: sh tt.sh tele demo on | off'; exit 2;; esac;;
+               *) say 'Usage: sh tt.sh tele demo on | sweep | off'; exit 2;; esac;;
         rot) case "${3:-}" in
                deg|-deg|rad|-rad|off) echo "$3" > /tmp/tt-tele-rot; say "Tilted text and icons: $3";;
                *) say 'Usage: sh tt.sh tele rot deg | -deg | rad | -rad | off   (default -deg, right on the car)'
@@ -549,6 +551,7 @@ tele)
                      rw; cp /tmp/tt-tele-shiftbeep $K/tele-shiftbeep; ro; say "Shift tone kept at every start: $(cat $K/tele-shiftbeep)";;
                ""|-h) say 'Usage: sh tt.sh tele shiftbeep on | off | loop [CLIENT CONN RINGTONE RPM] | N [system|ring] | navi CONN TONE | own CLIENT CONN TONE | hold CLIENT CONN TONE | save | off'
                       say '   loop (tele40): your shift sound (sh tt.sh tele shiftsound install) repeats from 6200 rpm until 100 rpm below; held open in Tiptronic + Dynamic; default loop 5 87 8 6200'
+                      say '   quiet [CLIENT CONN RINGTONE RPM] (tele54): the sound repeats silently on a not faded-in connection and is faded in at the shift point'
                       say '   plays it each time rpm rises past the shift point; hold = connection faded in from 800 rpm below (no set-up delay)'; exit 2;;
                *) a=$3; shift 3; r="$*"; case "$a" in [0-9]*|default) r=${r:-system};; esac
                   echo "$a $r" > /tmp/tt-tele-shiftbeep; say "Shift tone: $a $r at the shift point. Off: sh tt.sh tele shiftbeep off";; esac;;
@@ -618,7 +621,9 @@ tele)
                save) rw; touch $K/tele-hmisleep-off; ro; touch /tmp/tt-tele-hmisleep-off; say 'HMI rest pause off while the view shows, at every start.';;
                on|stock) rm -f /tmp/tt-tele-hmisleep-off; if test -f $K/tele-hmisleep-off; then rw; rm -f $K/tele-hmisleep-off; ro; fi; say 'HMI rest pause back to stock (within 1 s).';;
                *) say 'Usage: sh tt.sh tele hmisleep off | save | on'; exit 2;; esac;;
-        rxlog) s=${3:-10}; echo "$s" > /tmp/tt-tele-rxlog; rm -f /tmp/tt-tele-rxlog.txt # tele53
+        rxlog) if test "${3:-}" = auto; then s=${4:-30}; echo "auto $s" > /tmp/tt-tele-rxlog; rm -f /tmp/tt-tele-rxlog.txt # tele54
+                   say "Receive trace armed: $s s from the moment the car passes 15 km/h. Result: /tmp/tt-tele-rxlog.txt (the log save takes it)."; exit 0; fi
+               s=${3:-10}; echo "$s" > /tmp/tt-tele-rxlog; rm -f /tmp/tt-tele-rxlog.txt # tele53
                say "Tracing $s s (2-30): every board frame, every drawn frame, the HMI queue once a second."
                say "Drive or blip now. In $((s + 3)) s: /tmp/tt-tele-rxlog.txt (the log save takes it too)."
                sleep $((s + 3)); if test -f /tmp/tt-tele-rxlog.txt; then head -1 /tmp/tt-tele-rxlog.txt; else say 'Not written yet (is the view on?): grep "tele rxlog" /tmp/tt-rgd.log | tail -3'; fi;;
@@ -716,7 +721,7 @@ tele)
                on) rw; touch $K/tele-on; ro; say 'Autocross view on at every MMI start.';;
                off) rw; rm -f $K/tele-on; ro; say 'Autocross view no longer on at start.';;
                *) say 'Usage: sh tt.sh tele boot on | off'; exit 2;; esac;;
-        *) say 'Usage: sh tt.sh tele on | off | demo on|off | ui open|up|down|press|back|page | glide on|off|boot-off|catch [MS|save|off] | tick N|auto|save | hmisleep off|save|on | rxlog [S] | pictures | theme on|off|boot|install | selftest | check | stats [N] | shadows on|off|boot-off | shift [RPM1 RPM2 ...|save|off] | keys trace|toggle N|save N | beep N|navi C T|own CL C T|hold CL C|tap T|release|ring|tts T | beeps | soundlab | shiftbeep loop CL C R|N|navi C T|own CL C T|hold CL C T|save|off | shiftsound install|restore | sounds | probe on|img|off | rot deg|-deg|rad|-rad|off | boot on|off'
+        *) say 'Usage: sh tt.sh tele on | off | demo on|sweep|off | ui open|up|down|press|back|page | glide on|off|boot-off|catch [MS|save|off] | tick N|auto|save | hmisleep off|save|on | rxlog [S]|auto [S] | pictures | theme on|off|boot|install | selftest | check | stats [N] | shadows on|off|boot-off | shift [RPM1 RPM2 ...|save|off] | keys trace|toggle N|save N | beep N|navi C T|own CL C T|hold CL C|tap T|release|ring|tts T | beeps | soundlab | shiftbeep loop CL C R|N|navi C T|own CL C T|hold CL C T|save|off | shiftsound install|restore | sounds | probe on|img|off | rot deg|-deg|rad|-rad|off | boot on|off'
            say "   now: $(test -e /tmp/tt-tele-on && echo on || (test -e $K/tele-on && ! test -e /tmp/tt-tele-off && echo on || echo off)), demo $(test -e /tmp/tt-tele-demo && echo on || echo off), probe $(cat /tmp/tt-tele-probe 2>/dev/null || echo off), tilt $(cat /tmp/tt-tele-rot 2>/dev/null || echo -deg)"
            exit 2;;
     esac

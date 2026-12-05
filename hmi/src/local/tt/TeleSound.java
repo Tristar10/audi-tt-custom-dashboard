@@ -50,6 +50,8 @@ public final class TeleSound implements HMIAudioServiceListener, WavePlayerListe
     private static final int RING = 3;
     /** tele53 lab: ringtone repeating on a started, not faded-in connection; "unmute" fades it in. */
     private static final int PRE = 4;
+    /** tele54: the quiet shift sound (PRE's way, owned by the shift logic, no time limit while armed). */
+    private static final int QUIET = 5;
     private static boolean preStarted;
     private static long tUnmute;
 
@@ -185,7 +187,7 @@ public final class TeleSound implements HMIAudioServiceListener, WavePlayerListe
         HMIAudioService s;
         int conn;
         synchronized (LOCK) {
-            if (mode != PRE) {
+            if (mode != PRE && mode != QUIET) {
                 return "tele sound unmute: no pre test running (sh tt.sh tele beep pre first)";
             }
             if (!preStarted) {
@@ -221,6 +223,60 @@ public final class TeleSound implements HMIAudioServiceListener, WavePlayerListe
         }
         p.playTone(RingTonePlayer.PLAY_REPEATEDLY, tone);
         return new StringBuffer("tele sound loop: ringtone ").append(tone).append(" repeating on ").append(what).toString();
+    }
+
+    /** tele54 quiet shift sound: request only; the ringtone repeats silently once the connection starts. */
+    static String quietArm(int cl, int conn, int tone) {
+        return start(QUIET, true, cl, conn, tone, 0);
+    }
+
+    static boolean quietArmed(int cl, int conn) {
+        synchronized (LOCK) {
+            return mode == QUIET && aClient == cl && aConn == conn;
+        }
+    }
+
+    /** True once the quiet sound has been faded in (it is loud). */
+    static boolean quietLoud() {
+        synchronized (LOCK) {
+            return mode == QUIET && tUnmute != 0;
+        }
+    }
+
+    /** At the shift point: fade the quiet sound in. Null while not ready (tried again on the next frame). */
+    static String quietUp() {
+        synchronized (LOCK) {
+            if (mode != QUIET || !preStarted || tUnmute != 0) {
+                return null;
+            }
+        }
+        return unmute();
+    }
+
+    /** Below the shift point: stop and release; the shift logic arms it again (silent) on the next frame. */
+    static String quietDown() {
+        synchronized (LOCK) {
+            if (mode != QUIET) {
+                return null;
+            }
+        }
+        return release("quiet shift sound stopped");
+    }
+
+    /** tele54: the shift sound's own ringtone loop (on its held connection), not a lab test's. */
+    static boolean shiftLooping() {
+        synchronized (LOCK) {
+            return looping && mode == HOLD;
+        }
+    }
+
+    static String shiftLoopStop() {
+        synchronized (LOCK) {
+            if (mode != HOLD) {
+                return null;
+            }
+        }
+        return loopStop();
     }
 
     static boolean looping() {
@@ -291,7 +347,8 @@ public final class TeleSound implements HMIAudioServiceListener, WavePlayerListe
             return new StringBuffer("tele sound: no audio service for client ").append(cl).append(" yet (").append(clients())
                 .append(")").toString();
         }
-        StringBuffer w = new StringBuffer(m == OWN ? (two ? "own2 " : "own ") : m == HOLD ? "hold " : m == PRE ? "pre " : "ring ");
+        StringBuffer w = new StringBuffer(m == OWN ? (two ? "own2 " : "own ") : m == HOLD ? "hold " : m == PRE ? "pre "
+            : m == QUIET ? "quiet " : "ring ");
         w.append(cl).append(' ').append(conn);
         if (m != HOLD) {
             w.append(' ').append(tone);
@@ -300,7 +357,7 @@ public final class TeleSound implements HMIAudioServiceListener, WavePlayerListe
             w.append(' ').append(ms).append("ms");
         }
         if (m != HOLD) {
-            player(m == RING || m == PRE); // listener in place before the tone
+            player(m == RING || m == PRE || m == QUIET); // listener in place before the tone
         }
         synchronized (LOCK) {
             mode = m;
@@ -340,13 +397,18 @@ public final class TeleSound implements HMIAudioServiceListener, WavePlayerListe
             }
             if (mode != IDLE) {
                 long dt = now - t0;
+                boolean pq = mode == PRE || mode == QUIET;
                 if (mode == PRE && dt > 60000L) {
                     msg = "pre test 60 s limit";
-                } else if (phase == 1 && dt > 5000L && !(mode == PRE && preStarted && tUnmute == 0)) {
-                    msg = mode == PRE && !preStarted ? "no start within 5 s" : "no fade-in within 5 s";
+                } else if (pq && tUnmute != 0 && phase == 1 && now - tUnmute > 5000L) {
+                    msg = "no fade-in within 5 s of unmute"; // tele54: timed from the unmute, not the start
+                } else if (phase == 1 && dt > 5000L && !(pq && preStarted)) {
+                    msg = pq && !preStarted ? "no start within 5 s" : "no fade-in within 5 s";
+                } else if (mode == QUIET && tUnmute == 0 && dt > 60000L && !keep) {
+                    msg = "quiet 60 s (limit, armed again when needed)";
                 } else if (mode == HOLD && dt > 30000L && !looping && !keep) {
                     msg = "held 30 s (limit)";
-                } else if (mode != HOLD && mode != PRE && phase == 2 && now - tFade > 6000L) {
+                } else if (mode != HOLD && !pq && phase == 2 && now - tFade > 6000L) {
                     msg = tonePlayed ? "tone did not end within 6 s" : "tone never started within 6 s";
                 }
             }
@@ -380,8 +442,8 @@ public final class TeleSound implements HMIAudioServiceListener, WavePlayerListe
                 return;
             }
             line = event("started", arg);
-            if (mode == PRE) {
-                // tele53 lab: play now, fade in only on "unmute"
+            if (mode == PRE || mode == QUIET) {
+                // tele53 lab / tele54 quiet shift sound: play now, fade in only on "unmute"
                 if (phase == 1 && !preStarted) {
                     preStarted = true;
                     looping = true;
@@ -403,9 +465,8 @@ public final class TeleSound implements HMIAudioServiceListener, WavePlayerListe
                 return;
             }
             p.playTone(RingTonePlayer.PLAY_REPEATEDLY, preTone);
-            RgdBus.note(new StringBuffer("tele sound pre: ringtone ").append(preTone)
-                .append(" repeating on the started, not faded-in connection. Silent? Then: sh tt.sh tele beep unmute")
-                .toString());
+            RgdBus.note(new StringBuffer("tele sound ").append(what).append(": ringtone ").append(preTone)
+                .append(" repeating on the started, not faded-in connection (silent until faded in)").toString());
         }
     }
 
@@ -420,7 +481,7 @@ public final class TeleSound implements HMIAudioServiceListener, WavePlayerListe
             phase = 2;
             tFade = System.currentTimeMillis();
             line = event("faded in", arg);
-            if (mode == PRE && tUnmute != 0) {
+            if ((mode == PRE || mode == QUIET) && tUnmute != 0) {
                 line = new StringBuffer(line).append(", ").append(tFade - tUnmute).append(" ms after unmute").toString();
             }
             m = mode;
