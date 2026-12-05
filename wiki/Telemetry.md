@@ -505,6 +505,29 @@ Changes:
 - Build: the library check now uses the car's java.* classes from the stock jar (hmix lacked
   Boolean, PrintStream, ByteArrayOutputStream, which stock code uses).
 
+Research for the next steps (2026-12-04/05, firmware only, not tried on the car yet). The tele53
+kit's NEXT-TEST.md carries both parked tests; `gauges/scripts/run-read.py RUNDIR` summarises a saved
+run (receive trace per 5 s, HMI queue names, audio-channel and layer results, log lines).
+- **Native overlay** (fast parts drawn outside the Java HMI). The display manager is an NVIDIA KD
+  "GUI manager": a client opens a KD window whose caption (window property 0x45) is its displayable
+  id as "%d", sets the size (0x42), realizes it and draws with EGL + GLES2. The stock helper
+  `/eso/lib/libdisplayinit.so` does exactly that (`display_create_window(eglDisplay, eglConfig, w, h,
+  id, &native, &kdWindow)`), and the stock test client `/eso/bin/apps/dmminimal [id]` draws
+  triangles with it. Known displayables: 16 HMI 1440x542, 19 map, 20 banner 328x180, 18 browser,
+  59/60 video streams. Contexts: `dmdt dc CID ID...` (first id on top, as in 89 = 20 16 19),
+  `dmdt sc 0 CID`, `dmdt sb 0` back to the HMI's own. Parked test: dmminimal 61 in a test context
+  with 16, both orders. Plan if it shows: the board link stays in Java; TeleLink's receive thread
+  passes each frame to the native program (one receiver, one set of acks); the program draws the
+  strip and lights from the approved pictures; Java switches the layer in like `Layers`.
+- **Native sound.** The MMX has no `/dev/snd`; audio goes through NVIDIA's own driver
+  (`/root/bin-target/deva-nvaudio`, `/dev/nvaudio-tdm`) with named channels ann1-ann11, tel,
+  tel2-5, mpl1-7 (`libnvaudio`: nvaudio_pcm_open/write, own sample-rate converter). The stock tool
+  `/mnt/app/armle/sbin/nvaudio_play -v -d annN -f file.wav` writes a WAV straight into one.
+  Idea: hold the audio connection near the shift point and write PCM into the matching channel from a
+  native program (silence while armed, the tone on the next buffer; own sample scaling for a lower
+  volume). Parked test: the shift sound into each channel with connection 87 held, then without.
+  Ruled out: a cluster chime over CAN (would mean faking warning messages).
+
 ### tele52: receiver priority, catch-up fix, node sets per slot count (2026-12-04)
 
 Findings that led here (run2 + 240 fps cluster videos + OpenHaldex v1.1.47-1.1.50 board timing):
