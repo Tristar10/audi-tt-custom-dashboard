@@ -1029,3 +1029,17 @@ tele55:
   `nvaudio_play -d ann2 -f /mnt/app/root/tt/shift-ann2.wav` (48 kHz mono, the clip repeated to 3.4 s),
   kills it when the revs drop, restarts it if the file ends while still red, watchdog 4 s.
   Install with `shiftsound direct`. The file is the user's sound: kit only, never committed.
+
+## Native overlay, step 1: ttovl (2026-12-05)
+
+`gauges/headunit/ttovl.c` (+ `ttovl.sh`): a QNX 6.5 C program that opens displayable 61 exactly like
+the stock `dmminimal` (read from its disassembly): `display_init(&w, &h)`, `eglGetDisplay(0)`,
+`eglChooseConfig` (RGB 8, depth 16, no multisampling, ES2; ttovl adds alpha 8 unless `-a 0`),
+`display_create_window(dpy, cfg, w, h, id, &native, &kdWindow)`, `eglCreateWindowSurface`, ES2
+context. The NVIDIA libraries are `dlopen`ed, so it links against libc only. It draws one test bar
+(under the temperature row, x 390-1050, y 432, 14 px high; half-transparent track, light fill, red
+past 6200) from the same 5 s demo sweep as `TeleLink.sweepRpm`, and reports frames/s, frame
+interval p50/p95/max and swap time every 2 s (`/tmp/ttovl.log`). `ttovl.sh SEC [ALPHA]` puts list
+905 = 61 16 19 on screen, runs it and returns with `dmdt sb 0`. Build:
+`arm-unknown-nto-qnx6.5.0eabi-gcc -O2 -std=gnu99 -Wall -Wextra -mfloat-abi=softfp ttovl.c -o ttovl`
+in the `mhi2-qnx65-armv7-public:4.9` image. Not run on the car yet.
