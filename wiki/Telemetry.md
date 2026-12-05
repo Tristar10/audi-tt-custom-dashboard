@@ -474,6 +474,37 @@ added was the version-49 `WavePlayerMaster$DSIWavePlayerListenerImpl` (the wave 
 replacing a version-49 class also hung navigation in v5 (map Context). tele38 = tele37 without that
 override (`patchWaveSpy` off); the sound lab works the same, only the native answers are not logged.
 
+### tele53: shift sound on receipt, quiet-start test, HMI rest-pause switch, receive trace (2026-12-04)
+
+Findings that led here (run3, tele52 + OpenHaldex v1.1.50):
+- Parked the HMI queue is ~0 and rpm age 13-27 ms; from the moment the car moves the queue is
+  30-60 ms (max ~500), 14-17 frames/s, rpm age 60-90 ms. Auto zoom and the card only act on iPhone
+  updates, so without CarPlay that load is all stock.
+- 1st-gear buzzer very late: the start was decided in the drawing tick (waits on the HMI thread) on
+  the smoothed rpm; the first value it saw was 6632. The ringtone then needs 94-208 ms to play.
+- The ringtone player has no volume (RingTonePlayer: playTone, abort only); each audio connection has
+  a fixed volume. Connection 87 went started -> faded in 60-110 ms in the earlier hold logs.
+
+Changes:
+- `TeleShift` (thread tt-tele-shift, top priority): `TeleLink.handle` hands each frame's raw rpm over
+  after the ack (no wait); the thread starts/stops the ringtone loop at the shift-sound rpm. The tick
+  thread still holds the connection (armed) and keeps start/stop only in demo. Log:
+  `tele shift sound at N rpm (from 6200, on receipt: X ms after the frame, play call Y ms)`.
+- Sound lab `tele beep pre [CL CONN TONE]` (default 5 87 8): `requestConnection` only, the ringtone
+  repeating as soon as the connection has started (not faded in); `tele beep unmute` =
+  `fadeToConnection`, logged "faded in ... N ms after unmute"; 60 s limit. Answers whether a started
+  connection is silent and how fast the fade makes it heard (user's idea: play all the time, turn up at
+  the shift point).
+- `TeleHmi` (jobs on the HMI thread): `sh tt.sh tele hmisleep off|save|on`: stock adaptive sleeping
+  (`EventDispatcher.setAdaptiveSleepingEnabled`; HMIEventDispatcher sleeps busy/10 ms once busy over
+  50 ms) off while the view shows, back on when it hides. Stats line: `hmi sleep off|stock`.
+- `sh tt.sh tele rxlog [S]` (2-30 s): `/tmp/tt-tele-rxlog.txt` (taken by `tt.sh save`): every board
+  frame (arrival, seq, gap, the board's own send-time gap, delivery delay over the board's best frame,
+  rpm), every drawn frame (queue wait, job ms, rpm age), the stock HMI queue once a second
+  (`dumpEventQueue`) and the dispatcher statistics. Summary line in the log.
+- Build: the library check now uses the car's java.* classes from the stock jar (hmix lacked
+  Boolean, PrintStream, ByteArrayOutputStream, which stock code uses).
+
 ### tele52: receiver priority, catch-up fix, node sets per slot count (2026-12-04)
 
 Findings that led here (run2 + 240 fps cluster videos + OpenHaldex v1.1.47-1.1.50 board timing):

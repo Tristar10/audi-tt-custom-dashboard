@@ -139,6 +139,20 @@ public final class TeleView implements Runnable {
     private static final TeleUi UI = new TeleUi();
     private static boolean overflowNoted;
     private static final File BEEP_FILE = new File("/tmp/tt-tele-beep");
+    /** tele53: stock adaptive sleeping off while the view shows (sh tt.sh tele hmisleep off|save|on). */
+    private static final File HMISLEEP_RAM = new File("/tmp/tt-tele-hmisleep-off");
+    private static final File HMISLEEP_FLASH = new File("/mnt/app/root/tt/tele-hmisleep-off");
+    private static volatile boolean hmiSleepWanted;
+    private static boolean hmiSleepOff;
+    /** tele53: receive trace request, seconds (sh tt.sh tele rxlog S), and its output. */
+    private static final File RXLOG_FILE = new File("/tmp/tt-tele-rxlog");
+    private static final File RXLOG_OUT = new File("/tmp/tt-tele-rxlog.txt");
+    private static long lastHmiq;
+    private static final StringBuffer JTRACE = new StringBuffer();
+    private static long jtFrom;
+    private static long jtStart;
+    private static long jtQueue;
+    private static long jtAge;
     private static final File SHIFTBEEP_FILE = new File("/tmp/tt-tele-shiftbeep");
     private static volatile String shiftBeep;
     /** tele40: Tiptronic + Dynamic, the shift sound's connection held open. */
@@ -288,7 +302,24 @@ public final class TeleView implements Runnable {
                     last = null;
                 }
                 boolean show = on && mapNow;
+                // tele53: stock adaptive sleeping off while the view shows (switch), back on otherwise
+                boolean so = show && hmiSleepWanted;
+                if (so != hmiSleepOff && TeleHmi.post(so ? TeleHmi.SLEEP_OFF : TeleHmi.SLEEP_ON)) {
+                    hmiSleepOff = so;
+                }
+                if (TeleLink.tracing(now)) {
+                    if (now - lastHmiq >= 1000L) {
+                        lastHmiq = now;
+                        TeleHmi.post(TeleHmi.QUEUE);
+                    }
+                } else {
+                    String rx = TeleLink.traceDone(now);
+                    if (rx != null) {
+                        writeTrace(rx);
+                    }
+                }
                 if (!show) {
+                    TeleShift.live = false; // tele53
                     if (catchLive) {
                         GLIDE.reset(); // tele51: start fresh when the view comes back
                         catchLive = false;
@@ -785,9 +816,42 @@ public final class TeleView implements Runnable {
             .append(cVis).append(", uploads ").append(cUpload).append(", clip ").append(cClip).append(")").toString();
     }
 
+    /** tele53: the trace file: receive frames, drawn frames, stock HMI queue samples. */
+    private static void writeTrace(String rx) {
+        String jt;
+        synchronized (ART) {
+            jt = JTRACE.toString();
+            JTRACE.setLength(0);
+            jtFrom = 0;
+        }
+        String hq = TeleHmi.takeTrace();
+        int nl = rx.indexOf('\n');
+        RgdBus.note(nl > 0 ? rx.substring(0, nl) : rx);
+        try {
+            FileOutputStream o = new FileOutputStream(RXLOG_OUT);
+            try {
+                o.write(rx.getBytes());
+                o.write("\n== drawn frames: t_ms (job start) queue_ms (post to start) job_ms rpm_age_ms (sample arrival to job start)\n".getBytes());
+                o.write(jt.getBytes());
+                o.write("\n== stock HMI queue samples (once a second) and dispatcher statistics\n".getBytes());
+                o.write(hq.getBytes());
+            } finally {
+                o.close();
+            }
+            RgdBus.note(new StringBuffer("tele rxlog: written ").append(RXLOG_OUT.getPath()).toString());
+        } catch (Throwable t) {
+            RgdBus.note(new StringBuffer("tele rxlog: write failed ").append(String.valueOf(t)).toString());
+        }
+    }
+
     /** tele49: HMI thread, a job starts: its wait in the HMI queue and the shown rpm sample's age. */
     static void jobStart(TeleFrame f, long t0) {
         synchronized (ART) {
+            if (jtFrom != 0) { // tele53 trace
+                jtStart = t0;
+                jtQueue = t0 - postedAt;
+                jtAge = f != null && f.rxAt > 0 ? t0 - f.rxAt : -1;
+            }
             long q = t0 - postedAt;
             tQueue += q;
             if (q > tQueueMax) {
@@ -807,6 +871,11 @@ public final class TeleView implements Runnable {
     static void jobDone(long ms) {
         String line = null;
         synchronized (ART) {
+            if (jtFrom != 0 && jtStart != 0 && JTRACE.length() < 60000) { // tele53 trace
+                JTRACE.append(jtStart - jtFrom).append(' ').append(jtQueue).append(' ').append(ms).append(' ')
+                    .append(jtAge).append('\n');
+                jtStart = 0;
+            }
             jobs++;
             if (ms > jobMsMax) {
                 jobMsMax = ms;
@@ -847,6 +916,7 @@ public final class TeleView implements Runnable {
                 .append(tAgeN > 0 ? Long.toString(tAge / tAgeN) : "-").append(" max ").append(tAgeMax)
                 .append(", motion ").append(catchMs > 0 ? "catch ".concat(Integer.toString(catchMs)) : catchMs == 0
                     ? "catch auto" : glide ? "glide" : "off")
+                .append(", hmi sleep ").append(hmiSleepOff ? "off" : "stock")
                 .append(" | ").append(TeleLink.rxStats()).toString();
             tBuild = 0;
             tBuildMax = 0;
@@ -1575,6 +1645,29 @@ public final class TeleView implements Runnable {
             BEEP_FILE.delete();
             RgdBus.note(beepCmd(bl));
         }
+        hmiSleepWanted = HMISLEEP_RAM.exists() || HMISLEEP_FLASH.exists();
+        String rl = readLine(RXLOG_FILE);
+        if (rl != null || RXLOG_FILE.exists()) {
+            RXLOG_FILE.delete();
+            int sec = 10;
+            try {
+                sec = rl == null ? 10 : Integer.parseInt(rl.trim());
+            } catch (NumberFormatException e) {
+                sec = 10;
+            }
+            sec = sec < 2 ? 2 : sec > 30 ? 30 : sec;
+            long tn = System.currentTimeMillis();
+            synchronized (ART) {
+                JTRACE.setLength(0);
+                jtFrom = tn;
+            }
+            TeleHmi.traceStart(tn);
+            TeleLink.trace(sec, tn);
+            TeleHmi.post(TeleHmi.STATS);
+            lastHmiq = tn;
+            RgdBus.note(new StringBuffer("tele rxlog: tracing ").append(sec).append(" s (receive, drawn frames, HMI queue) to ")
+                .append(RXLOG_OUT.getPath()).toString());
+        }
         String sbl = readLine(SHIFTBEEP_FILE);
         if (sbl == null) {
             sbl = readLine(SHIFTBEEP_FLASH);
@@ -1681,7 +1774,7 @@ public final class TeleView implements Runnable {
         java.util.StringTokenizer t = new java.util.StringTokenizer(l);
         String a = t.hasMoreTokens() ? t.nextToken() : "";
         if (a.equals("own") || a.equals("own2") || a.equals("hold") || a.equals("tap") || a.equals("release")
-            || a.equals("ring") || a.equals("tts") || a.equals("clients")) {
+            || a.equals("ring") || a.equals("tts") || a.equals("clients") || a.equals("pre") || a.equals("unmute")) {
             return TeleSound.cmd(a, t); // tele36 sound lab
         }
         if (a.equals("navi")) {
@@ -1717,6 +1810,7 @@ public final class TeleView implements Runnable {
     private static void shiftTone(TeleLayout layout) {
         String sb = shiftBeep;
         if (sb == null) {
+            TeleShift.live = false;
             return;
         }
         int rpm = layout.link && layout.has[TeleLayout.CH_RPM] ? (layout.val[TeleLayout.CH_RPM] + 500) / 1000 : 0;
@@ -1747,6 +1841,13 @@ public final class TeleView implements Runnable {
             } catch (NumberFormatException e) {
                 return;
             }
+            // tele53: with live board data the start and stop are decided on each received rpm frame
+            // (TeleShift, raw rpm); this tick (smoothed rpm, waits on the HMI thread) only holds the
+            // connection. Demo stays here.
+            TeleShift.red = red;
+            TeleShift.tone = tone;
+            boolean rxLive = !demo && layout.link;
+            TeleShift.live = rxLive;
             int sel = layout.has[TeleLayout.CH_SELECTOR] ? (layout.val[TeleLayout.CH_SELECTOR] + 500) / 1000 : -1;
             // tele46 (user 2026-12-03): demo mode keeps the connection held too, so the demo sweep's
             // shift sound starts without the fade-in
@@ -1768,6 +1869,9 @@ public final class TeleView implements Runnable {
             } else if (held && !loop && !armed && rpm < red - 1100) {
                 RgdBus.note(TeleSound.release("below the shift lights"));
             }
+            if (rxLive) {
+                return;
+            }
             if (!loop && rpm > 0 && rpm >= red) {
                 String r = TeleSound.loopStart(tone);
                 if (r != null) {
@@ -1780,6 +1884,7 @@ public final class TeleView implements Runnable {
             }
             return;
         }
+        TeleShift.live = false;
         if (sb.startsWith("hold")) {
             java.util.StringTokenizer t = new java.util.StringTokenizer(sb);
             t.nextToken();

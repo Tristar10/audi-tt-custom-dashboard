@@ -109,6 +109,132 @@ final class TeleLink implements Runnable {
     private static int boundPort;
     private static final long T0 = System.currentTimeMillis();
 
+    // tele53: per-frame receive trace (sh tt.sh tele rxlog S), filled by the receive thread
+    private static final int TR_MAX = 8000;
+    private static final long[] TR_AT = new long[TR_MAX];
+    private static final int[] TR_INFO = new int[TR_MAX]; // slot << 16 | seq
+    private static final int[] TR_UP = new int[TR_MAX]; // the board's uptime (ch 60, ms) in the frame
+    private static final int[] TR_RPM = new int[TR_MAX]; // rpm in this frame, -1 none
+    private static int trN;
+    private static long trFrom;
+    private static long trUntil;
+
+    /** tele53: start a receive trace of sec seconds (tick thread). */
+    static void trace(int sec, long now) {
+        synchronized (LOCK) {
+            trN = 0;
+            trFrom = now;
+            trUntil = now + sec * 1000L;
+        }
+    }
+
+    static boolean tracing(long now) {
+        synchronized (LOCK) {
+            return trUntil != 0 && now < trUntil;
+        }
+    }
+
+    /**
+     * tele53, tick thread: the finished trace as text (summary first), once; null while it runs or
+     * when there is none. Delivery delay = arrival - board send time, minus the smallest of that
+     * board in the window: how much later than its best frame each frame came (clocks need not agree).
+     */
+    static String traceDone(long now) {
+        int n;
+        long from;
+        long[] at;
+        int[] info;
+        int[] up;
+        int[] rpm;
+        synchronized (LOCK) {
+            if (trUntil == 0 || now < trUntil) {
+                return null;
+            }
+            trUntil = 0;
+            n = trN;
+            from = trFrom;
+            at = new long[n];
+            info = new int[n];
+            up = new int[n];
+            rpm = new int[n];
+            System.arraycopy(TR_AT, 0, at, 0, n);
+            System.arraycopy(TR_INFO, 0, info, 0, n);
+            System.arraycopy(TR_UP, 0, up, 0, n);
+            System.arraycopy(TR_RPM, 0, rpm, 0, n);
+        }
+        long[] minD = { Long.MAX_VALUE, Long.MAX_VALUE };
+        for (int i = 0; i < n; i++) {
+            int sl = info[i] >>> 16;
+            long dd = at[i] - up[i];
+            if (sl < 2 && dd < minD[sl]) {
+                minD[sl] = dd;
+            }
+        }
+        // per board: frames, gap histogram, delivery delay histogram
+        int[][] gapH = new int[2][6];
+        int[][] delH = new int[2][6];
+        int[] cnt = new int[2];
+        long[] prevAt = { 0, 0 };
+        int[] prevUp = { 0, 0 };
+        long[] gapMax = { 0, 0 };
+        long[] delMax = { 0, 0 };
+        StringBuffer rows = new StringBuffer(n * 48 + 100);
+        rows.append("t_ms board seq gap_ms board_gap_ms delay_ms rpm\n");
+        for (int i = 0; i < n; i++) {
+            int sl = info[i] >>> 16;
+            if (sl > 1) {
+                continue;
+            }
+            int seq = info[i] & 0xFFFF;
+            cnt[sl]++;
+            long gap = prevAt[sl] > 0 ? at[i] - prevAt[sl] : -1;
+            int bgap = prevAt[sl] > 0 ? up[i] - prevUp[sl] : -1;
+            long del = at[i] - up[i] - minD[sl];
+            if (gap >= 0) {
+                gapH[sl][bucket(gap)]++;
+                if (gap > gapMax[sl]) {
+                    gapMax[sl] = gap;
+                }
+            }
+            delH[sl][bucket(del)]++;
+            if (del > delMax[sl]) {
+                delMax[sl] = del;
+            }
+            prevAt[sl] = at[i];
+            prevUp[sl] = up[i];
+            rows.append(at[i] - from).append(' ').append(sl == 0 ? "OH" : "PT").append(' ').append(seq).append(' ')
+                .append(gap).append(' ').append(bgap).append(' ').append(del).append(' ')
+                .append(rpm[i] < 0 ? "-" : Integer.toString((rpm[i] + 500) / 1000)).append('\n');
+        }
+        StringBuffer b = new StringBuffer(rows.length() + 600);
+        b.append("tele rxlog: ").append(n).append(" frames in ").append((now - from) / 1000).append(" s");
+        for (int sl = 0; sl < 2; sl++) {
+            if (cnt[sl] == 0) {
+                continue;
+            }
+            b.append(sl == 0 ? "; OpenHaldex " : "; powertrain ").append(cnt[sl]).append(" frames, gaps <15/15-25/25-40/40-70/70-120/120+ ms: ");
+            hist(b, gapH[sl]);
+            b.append(" max ").append(gapMax[sl]).append(", delivery delay over its best: ");
+            hist(b, delH[sl]);
+            b.append(" max ").append(delMax[sl]);
+        }
+        b.append('\n').append(rows);
+        return b.toString();
+    }
+
+    private static int bucket(long ms) {
+        return ms < 15 ? 0 : ms < 25 ? 1 : ms < 40 ? 2 : ms < 70 ? 3 : ms < 120 ? 4 : 5;
+    }
+
+    private static void hist(StringBuffer b, int[] h) {
+        for (int i = 0; i < h.length; i++) {
+            if (i > 0) {
+                b.append('/');
+            }
+            b.append(h[i]);
+        }
+    }
+
     private TeleLink() {
     }
 
@@ -125,6 +251,7 @@ final class TeleLink implements Runnable {
         t.setDaemon(true);
         t.setPriority(Thread.MAX_PRIORITY); // tele52: receive and ack at once, ahead of the busy HMI threads
         t.start();
+        TeleShift.start(); // tele53: the shift sound, on each received rpm frame
     }
 
     /** The port the receiver holds now, 0 when none (bench and log). */
@@ -202,6 +329,8 @@ final class TeleLink implements Runnable {
                 return;
             }
             int joined = -1;
+            boolean rpmIn = false; // tele53
+            int rpmV = 0;
             long rxN;
             long lostN;
             long gapMs = 0; // tele50
@@ -240,7 +369,18 @@ final class TeleLink implements Runnable {
                     if (id > 0 && id < CHANNELS) {
                         VAL[sl][id] = (int) rd32(b, o + 2);
                         AT[sl][id] = now;
+                        if (id == TeleLayout.CH_RPM && OWNER[id] == sl) {
+                            rpmIn = true;
+                        }
                     }
+                }
+                rpmV = VAL[sl][TeleLayout.CH_RPM];
+                if (trUntil != 0 && now < trUntil && trN < TR_MAX) {
+                    TR_AT[trN] = now;
+                    TR_INFO[trN] = (sl << 16) | seq;
+                    TR_UP[trN] = VAL[sl][60];
+                    TR_RPM[trN] = rpmIn ? rpmV : -1;
+                    trN++;
                 }
                 rxN = rx[sl];
                 lostN = lost[sl];
@@ -277,6 +417,9 @@ final class TeleLink implements Runnable {
                     tgAddr = from;
                     tgPort = port;
                 }
+            }
+            if (rpmIn) {
+                TeleShift.rpm(rpmV, now); // tele53: after the ack; only hands the value over
             }
         } else if (n >= 11 && magic(b, 'T', 'T', 'P', '1')) {
             if (rd32(b, 4) != key) {

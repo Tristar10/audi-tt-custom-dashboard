@@ -503,6 +503,7 @@ tele)
         beep) case "${3:-}" in
                ""|-h) say 'Usage: sh tt.sh tele beep N [system|ring] | default [system|ring] | navi [CONN [TONE]] | stop'
                       say '   tele36: own|own2 CLIENT CONN TONE | hold CLIENT CONN | tap TONE [ring] | release | ring CLIENT CONN TONE MS | tts TEXT | clients'
+                      say '   tele53: pre [CLIENT CONN TONE] (shift sound playing on a not faded-in connection) | unmute (fade it in) | release'
                       say '   CLIENT: touchpad tone ringtone car info sds or a number. Everything at once: sh tt.sh tele soundlab'
                       say '   log: grep "tele beep\|tele sound" /tmp/tt-rgd.log | tail'; exit 2;;
                *) a=$3; shift 3; r="$*"; case "$a" in [0-9]*|default) r=${r:-system};; esac
@@ -589,10 +590,10 @@ tele)
                    if test -f $K/$f.rgba; then say "  $f $(ls -l $K/$f.rgba | awk '{print $5}')"; else say "  $f MISSING"; fi
                done
                say '== switches'
-               for f in tt-tele-on tt-tele-off tt-tele-demo tt-tele-theme tt-tele-glide-off tt-tele-shadows-off tt-tele-keys-off tt-tele-tick tt-tele-catch; do
+               for f in tt-tele-on tt-tele-off tt-tele-demo tt-tele-theme tt-tele-glide-off tt-tele-shadows-off tt-tele-keys-off tt-tele-tick tt-tele-catch tt-tele-hmisleep-off; do
                    test -f /tmp/$f && say "  /tmp/$f"
                done
-               for f in tele-theme tele-glide-off tele-shadows-off tele-tick tele-catch; do test -f $K/$f && say "  flash $K/$f"; done
+               for f in tele-theme tele-glide-off tele-shadows-off tele-tick tele-catch tele-hmisleep-off; do test -f $K/$f && say "  flash $K/$f"; done
                say '== hotspot clients (the board should be listed)'
                uaputl sta_list 2>/dev/null || say '  uaputl not found or no clients'
                say '== link and frame rate (last lines)'
@@ -612,6 +613,15 @@ tele)
                off) touch /tmp/tt-tele-shadows-off; say 'Shadows off until the next start (compare with: sh tt.sh tele stats).';;
                boot-off) rw; touch $K/tele-shadows-off; ro; say 'Shadows off at every start.';;
                *) say 'Usage: sh tt.sh tele shadows on | off | boot-off   (on is the default)'; exit 2;; esac;;
+        hmisleep) case "${3:-}" in # tele53: stock HMI adaptive sleeping while the view shows
+               off) touch /tmp/tt-tele-hmisleep-off; say 'HMI rest pause off while the telemetry view shows (within 1 s, until restart). Check: sh tt.sh tele stats (hmi sleep off)';;
+               save) rw; touch $K/tele-hmisleep-off; ro; touch /tmp/tt-tele-hmisleep-off; say 'HMI rest pause off while the view shows, at every start.';;
+               on|stock) rm -f /tmp/tt-tele-hmisleep-off; if test -f $K/tele-hmisleep-off; then rw; rm -f $K/tele-hmisleep-off; ro; fi; say 'HMI rest pause back to stock (within 1 s).';;
+               *) say 'Usage: sh tt.sh tele hmisleep off | save | on'; exit 2;; esac;;
+        rxlog) s=${3:-10}; echo "$s" > /tmp/tt-tele-rxlog; rm -f /tmp/tt-tele-rxlog.txt # tele53
+               say "Tracing $s s (2-30): every board frame, every drawn frame, the HMI queue once a second."
+               say "Drive or blip now. In $((s + 3)) s: /tmp/tt-tele-rxlog.txt (the log save takes it too)."
+               sleep $((s + 3)); if test -f /tmp/tt-tele-rxlog.txt; then head -1 /tmp/tt-tele-rxlog.txt; else say 'Not written yet (is the view on?): grep "tele rxlog" /tmp/tt-rgd.log | tail -3'; fi;;
         tick) case "${3:-}" in # tele49: drawing tick period
                auto|off) rm -f /tmp/tt-tele-tick; if test -f $K/tele-tick; then rw; rm -f $K/tele-tick; ro; fi; say 'Tick auto (33 ms at high revs, 50 ms otherwise; the default).';;
                save) if test -f /tmp/tt-tele-tick; then rw; cp /tmp/tt-tele-tick $K/tele-tick; ro; say "Tick $(cat $K/tele-tick) ms at every start."; else say 'Nothing set: sh tt.sh tele tick 16 first.'; exit 1; fi;;
@@ -706,7 +716,7 @@ tele)
                on) rw; touch $K/tele-on; ro; say 'Autocross view on at every MMI start.';;
                off) rw; rm -f $K/tele-on; ro; say 'Autocross view no longer on at start.';;
                *) say 'Usage: sh tt.sh tele boot on | off'; exit 2;; esac;;
-        *) say 'Usage: sh tt.sh tele on | off | demo on|off | ui open|up|down|press|back|page | glide on|off|boot-off|catch [MS|save|off] | tick N|auto|save | pictures | theme on|off|boot|install | selftest | check | stats [N] | shadows on|off|boot-off | shift [RPM1 RPM2 ...|save|off] | keys trace|toggle N|save N | beep N|navi C T|own CL C T|hold CL C|tap T|release|ring|tts T | beeps | soundlab | shiftbeep loop CL C R|N|navi C T|own CL C T|hold CL C T|save|off | shiftsound install|restore | sounds | probe on|img|off | rot deg|-deg|rad|-rad|off | boot on|off'
+        *) say 'Usage: sh tt.sh tele on | off | demo on|off | ui open|up|down|press|back|page | glide on|off|boot-off|catch [MS|save|off] | tick N|auto|save | hmisleep off|save|on | rxlog [S] | pictures | theme on|off|boot|install | selftest | check | stats [N] | shadows on|off|boot-off | shift [RPM1 RPM2 ...|save|off] | keys trace|toggle N|save N | beep N|navi C T|own CL C T|hold CL C|tap T|release|ring|tts T | beeps | soundlab | shiftbeep loop CL C R|N|navi C T|own CL C T|hold CL C T|save|off | shiftsound install|restore | sounds | probe on|img|off | rot deg|-deg|rad|-rad|off | boot on|off'
            say "   now: $(test -e /tmp/tt-tele-on && echo on || (test -e $K/tele-on && ! test -e /tmp/tt-tele-off && echo on || echo off)), demo $(test -e /tmp/tt-tele-demo && echo on || echo off), probe $(cat /tmp/tt-tele-probe 2>/dev/null || echo off), tilt $(cat /tmp/tt-tele-rot 2>/dev/null || echo -deg)"
            exit 2;;
     esac
@@ -1179,7 +1189,7 @@ save)
     n=1; while test -e "$K/logs/run$n"; do n=$((n+1)); done
     sloginfo 2>/dev/null | tail -4000 > /tmp/tt-slog.txt
     rw; mkdir -p "$K/logs/run$n"
-    for f in /tmp/tt-rgd.log /tmp/tt-rgd.log.1 /tmp/tt-nav.log /tmp/tt-zoom.log /tmp/tt-rgd.txt /tmp/tt-rgd-cat.txt /tmp/tt-route.txt /tmp/tt-dmdt.txt /tmp/altscreen111.log /tmp/mu1438-cluster-runtime.log /tmp/mibr-alt111-gen2.status /tmp/mibr-carplay111.state /tmp/tt-diag.txt /tmp/tt-slog.txt /tmp/mu1462-supervisor.log /tmp/tt-slog-marks.txt /tmp/tt-slog-live.txt /tmp/tt-slog-live.txt.1 /tmp/tt-procwatch.txt /tmp/tt-procwatch.txt.1 /tmp/tt-report.txt /tmp/tt-routes/route-*.txt; do test -f "$f" && cp "$f" "$K/logs/run$n/"; done
+    for f in /tmp/tt-rgd.log /tmp/tt-rgd.log.1 /tmp/tt-nav.log /tmp/tt-zoom.log /tmp/tt-rgd.txt /tmp/tt-rgd-cat.txt /tmp/tt-route.txt /tmp/tt-dmdt.txt /tmp/altscreen111.log /tmp/mu1438-cluster-runtime.log /tmp/mibr-alt111-gen2.status /tmp/mibr-carplay111.state /tmp/tt-diag.txt /tmp/tt-slog.txt /tmp/mu1462-supervisor.log /tmp/tt-slog-marks.txt /tmp/tt-slog-live.txt /tmp/tt-slog-live.txt.1 /tmp/tt-procwatch.txt /tmp/tt-procwatch.txt.1 /tmp/tt-report.txt /tmp/tt-routes/route-*.txt /tmp/tt-tele-rxlog.txt /tmp/tt-soundlab.txt; do test -f "$f" && cp "$f" "$K/logs/run$n/"; done
     ro
     say "Saved to $K/logs/run$n (kept across MMI restarts). On the Mac, this run only:"
     say "scp -O -r -o HostKeyAlgorithms=+ssh-rsa -o PubkeyAcceptedAlgorithms=+ssh-rsa root@10.173.189.1:$K/logs/run$n ~/Downloads/"
