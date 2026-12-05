@@ -547,11 +547,17 @@ tele)
                on) rm -f /tmp/tt-tele-shiftbeep; test -f $K/tele-shiftbeep && { rw; rm -f $K/tele-shiftbeep; ro; }
                    if test -f $K/ringtone-09-Kalimba.wav; then say 'Shift sound on (the default: loop 5 87 8 6200).'
                    else say 'Shift sound is on by default, but not installed yet: sh tt.sh tele shiftsound install'; fi;;
+               lead) case "${4:-}" in [0-9]*) ;; *) say 'Usage: sh tt.sh tele shiftbeep lead MS   (tele55: start the ringtone sound MS early; default 150)'; exit 2;; esac
+                     echo "loop 5 87 8 6200 $4" > /tmp/tt-tele-shiftbeep; say "Shift sound: ringtone, $4 ms lead (loop 5 87 8 6200 $4).";;
+               direct) test -f $K/shift-ann2.wav || { say 'Not installed yet: sh tt.sh tele shiftsound direct'; exit 1; }
+                     shift 3; echo "direct ${*:-ann2 6200 60}" > /tmp/tt-tele-shiftbeep; say "Shift sound: straight into the audio channel ($(cat /tmp/tt-tele-shiftbeep)). Back to the ringtone: sh tt.sh tele shiftbeep on";;
                save) test -f /tmp/tt-tele-shiftbeep || { say 'Set one first: sh tt.sh tele shiftbeep loop'; exit 1; }
                      rw; cp /tmp/tt-tele-shiftbeep $K/tele-shiftbeep; ro; say "Shift tone kept at every start: $(cat $K/tele-shiftbeep)";;
                ""|-h) say 'Usage: sh tt.sh tele shiftbeep on | off | loop [CLIENT CONN RINGTONE RPM] | N [system|ring] | navi CONN TONE | own CLIENT CONN TONE | hold CLIENT CONN TONE | save | off'
                       say '   loop (tele40): your shift sound (sh tt.sh tele shiftsound install) repeats from 6200 rpm until 100 rpm below; held open in Tiptronic + Dynamic; default loop 5 87 8 6200'
                       say '   quiet [CLIENT CONN RINGTONE RPM] (tele54): the sound repeats silently on a not faded-in connection and is faded in at the shift point'
+                      say '   lead MS (tele55): ringtone sound started MS early, from the rpm rate (loop ... RPM LEAD; default 150)'
+                      say '   direct [CHANNEL RPM LEAD] (tele55): straight into an NVIDIA audio channel, no ringtone (default ann2 6200 60; install: sh tt.sh tele shiftsound direct)'
                       say '   plays it each time rpm rises past the shift point; hold = connection faded in from 800 rpm below (no set-up delay)'; exit 2;;
                *) a=$3; shift 3; r="$*"; case "$a" in [0-9]*|default) r=${r:-system};; esac
                   echo "$a $r" > /tmp/tt-tele-shiftbeep; say "Shift tone: $a $r at the shift point. Off: sh tt.sh tele shiftbeep off";; esac;;
@@ -567,9 +573,13 @@ tele)
                      cp "$f" $RT && sync; ro
                      say "Shift sound installed in ringtone slot 9 (Kalimba). Original kept: $BK"
                      say 'Hear it: sh tt.sh tele beep ring 5 87 8 3000   The shift sound is on by default now (off: sh tt.sh tele shiftbeep off).';;
+               direct) f=${4:-/tmp/shift-ann2.wav}  # tele55: 48 kHz mono file for the direct channel (ANN2 is mono)
+                     test -f "$f" || { say "No $f - copy the kit's shift-ann2.wav to /tmp first."; exit 1; }
+                     dd if="$f" bs=4 count=1 2>/dev/null | grep -q RIFF || { say "$f is not a WAV file."; exit 1; }
+                     rw; cp "$f" $K/shift-ann2.wav && sync; ro; say "Direct shift sound installed: $K/shift-ann2.wav. Use: sh tt.sh tele shiftbeep direct";;
                restore) test -f $BK || { say 'No backup - the original Kalimba ringtone was never replaced.'; exit 1; }
                      rw; cp $BK $RT && sync && rm -f $BK; ro; say 'Original Kalimba ringtone restored.';;
-               *) say 'Usage: sh tt.sh tele shiftsound install [FILE.wav] | restore   (ringtone slot 9 Kalimba; default FILE /tmp/shift.wav)'
+               *) say 'Usage: sh tt.sh tele shiftsound install [FILE.wav] | direct [FILE.wav] | restore   (ringtone slot 9 Kalimba; default FILE /tmp/shift.wav; direct: /tmp/shift-ann2.wav)'
                   ls -l $RT $BK 2>/dev/null; exit 2;;
                esac;;
         sounds) say 'Sound files on the head unit (also saved to /tmp/tt-sounds.txt):'

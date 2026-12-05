@@ -1008,3 +1008,24 @@ Not known until the car:
     the preset catalog (TTP1).
 - Shift cue: a sound clip played by the head unit. How to play one, and its delay, is not known
   yet.
+
+## tele55: lead time and the direct ANN2 sound (2026-12-05)
+
+Run5 (parked, demo sweep at 5000 rpm/s):
+- Ringtone loop: the decision is on time (6205-6290 rpm, 0 ms after the frame), but "playing" comes
+  118-159 ms after the play call: 600-800 rpm late at that rate, the sound landed at the limiter.
+- Quiet start: fade-in 83-118 ms after unmute, but the clip repeats silently in the background, so the
+  user joins it at a random point (sometimes in the gap): inconsistent to the ear. Parked.
+- nvaudio_play on ANN2 is heard every time, with or without an audio-manager connection. ANN1 and TEL
+  also open and write but were not heard; ANN3-11 and MPL2 fail on write; MPL1 fails to open. ANN2 is
+  48 kHz **mono** 16-bit (3 x 512-sample fragments), so the stereo ringtone played at half speed.
+
+tele55:
+- `TeleShift` keeps the last 16 rpm frames, takes the rate over at least 80 ms (at most 400 ms) and
+  starts the sound when `rpm + rate x lead` reaches the shift point (at most 1000 rpm early). It stops
+  when that predicted rpm falls 100 below, so an early start is not cut while still rising.
+  Default lead 150 ms (ringtone), `shiftbeep lead N` or a 6th token on `loop`.
+- `TeleDirect`: `shiftbeep direct [CH RPM LEAD]` (default ann2 6200 60) runs
+  `nvaudio_play -d ann2 -f /mnt/app/root/tt/shift-ann2.wav` (48 kHz mono, the clip repeated to 3.4 s),
+  kills it when the revs drop, restarts it if the file ends while still red, watchdog 4 s.
+  Install with `shiftsound direct`. The file is the user's sound: kit only, never committed.

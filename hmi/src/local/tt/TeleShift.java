@@ -14,6 +14,8 @@ package local.tt;
  * sets the switch values; while live is set it leaves the start and stop to this thread (the
  * smoothed rpm would restart a loop this thread just stopped). Demo mode stays on the tick thread.
  *
+ * tele55: lead time (start early by the measured sound delay) and the direct NVIDIA channel (TeleDirect).
+ *
  * Java 1.4 class library only.
  */
 final class TeleShift implements Runnable {
@@ -26,6 +28,21 @@ final class TeleShift implements Runnable {
     static volatile boolean quiet;
     /** tele54: demo sweep: the feeder thread hands the demo rpm over at 50 Hz, like the board. */
     static volatile boolean demoFeed;
+    /**
+     * tele55: lead time in ms. Run5: the ringtone is heard 120-160 ms after the play call, so at
+     * 5000 rpm/s it came in at the limiter. The sound now starts when the rpm, carried on at its
+     * current rate for this long, would reach the shift point (at most 1000 rpm early).
+     */
+    static volatile int lead = 150;
+    /** tele55: play straight into this NVIDIA channel (TeleDirect) instead of the ringtone; null = ringtone. */
+    static volatile String direct;
+
+    /** Rate window: the rpm this long ago (the board's frames bunch over Wi-Fi, 15-100 ms apart). */
+    private static final long RATE_MS = 80L;
+    private static final int HIST = 16;
+    private static final int[] histR = new int[HIST];
+    private static final long[] histA = new long[HIST];
+    private static int histN;
 
     private static final Object LOCK = new Object();
     private static int rpm;
@@ -97,20 +114,47 @@ final class TeleShift implements Runnable {
                 }
                 int rr = (r + 500) / 1000;
                 int rd = red;
-                boolean q = quiet;
-                boolean loop = q ? TeleSound.quietLoud() : TeleSound.shiftLooping(); // tele54: only its own sound
-                if (!loop && rr > 0 && rr >= rd) {
+                // tele55: rate over the last >= 80 ms (rpm per second), and the rpm "lead" ms ahead
+                int i = histN % HIST;
+                histR[i] = rr;
+                histA[i] = a;
+                histN++;
+                int rate = 0;
+                for (int k = 1; k < HIST && k < histN; k++) {
+                    int j = (histN - 1 - k) % HIST;
+                    long dt = a - histA[j];
+                    if (dt >= RATE_MS) {
+                        if (dt <= 400L) {
+                            rate = (int) ((rr - histR[j]) * 1000L / dt);
+                        }
+                        break;
+                    }
+                }
+                int ld = lead;
+                int ahead = rate > 0 ? (int) ((long) rate * ld / 1000L) : 0;
+                ahead = ahead > 1000 ? 1000 : ahead;
+                int pred = rr + ahead;
+                String dev = direct;
+                boolean q = quiet && dev == null;
+                boolean loop = dev != null ? TeleDirect.playing() : q ? TeleSound.quietLoud() : TeleSound.shiftLooping(); // tele54: only its own sound
+                if (!loop && rr > 0 && pred >= rd) {
                     long t0 = System.currentTimeMillis();
-                    String s = q ? TeleSound.quietUp() : TeleSound.loopStart(tone);
+                    String s = dev != null ? TeleDirect.start(dev) : q ? TeleSound.quietUp() : TeleSound.loopStart(tone);
                     if (s != null) {
                         long t1 = System.currentTimeMillis();
                         RgdBus.note(new StringBuffer("tele shift sound at ").append(rr).append(" rpm (from ").append(rd)
-                            .append(", on receipt: ").append(t0 - a).append(" ms after the frame, play call ")
+                            .append(", ").append(rate).append(" rpm/s, lead ").append(ld).append(" ms: aimed at ").append(pred)
+                            .append("; on receipt: ").append(t0 - a).append(" ms after the frame, play call ")
                             .append(t1 - t0).append(" ms): ").append(s).toString());
                     }
-                } else if (loop && rr < rd - 100) {
-                    RgdBus.note(new StringBuffer("tele shift sound off at ").append(rr).append(" rpm (on receipt): ")
-                        .append(q ? TeleSound.quietDown() : TeleSound.shiftLoopStop()).toString());
+                } else if (loop && pred < rd - 100) {
+                    // while still rising towards the shift point pred stays above it, so an early
+                    // start is not stopped again; after the shift (falling) pred = rr
+                    String s = dev != null ? TeleDirect.stop("revs dropped") : q ? TeleSound.quietDown() : TeleSound.shiftLoopStop();
+                    if (s != null) {
+                        RgdBus.note(new StringBuffer("tele shift sound off at ").append(rr).append(" rpm (on receipt): ")
+                            .append(s).toString());
+                    }
                 }
             } catch (Throwable t) {
                 RgdBus.note(new StringBuffer("tele shift thread error ").append(String.valueOf(t)).toString());

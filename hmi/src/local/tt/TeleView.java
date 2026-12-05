@@ -342,6 +342,10 @@ public final class TeleView implements Runnable {
                     if (ls != null) {
                         RgdBus.note(ls);
                     }
+                    ls = TeleDirect.stop("view off"); // tele55
+                    if (ls != null) {
+                        RgdBus.note(ls);
+                    }
                 }
                 TeleFrame f;
                 if (show) {
@@ -1870,11 +1874,49 @@ public final class TeleView implements Runnable {
      */
     private static void shiftTone(TeleLayout layout) {
         String sb = shiftBeep;
+        if (sb == null || !sb.startsWith("direct")) {
+            TeleShift.direct = null; // tele55
+            String ds = TeleDirect.stop("direct mode off");
+            if (ds != null) {
+                RgdBus.note(ds);
+            }
+        }
         if (sb == null) {
             TeleShift.live = false;
             return;
         }
         int rpm = layout.link && layout.has[TeleLayout.CH_RPM] ? (layout.val[TeleLayout.CH_RPM] + 500) / 1000 : 0;
+        if (sb.startsWith("direct")) {
+            // tele55 "direct [CHANNEL] [RPM] [LEAD]": the shift sound straight into an NVIDIA audio
+            // channel (run5: heard on ANN2 every time, no audio-manager connection needed). No
+            // connection to hold; the shift thread starts and stops the player on each rpm frame.
+            java.util.StringTokenizer t = new java.util.StringTokenizer(sb);
+            t.nextToken();
+            String dev = t.hasMoreTokens() ? t.nextToken() : "ann2";
+            int red = 6200;
+            int ld = 60;
+            try {
+                red = t.hasMoreTokens() ? Integer.parseInt(t.nextToken()) : red;
+                ld = t.hasMoreTokens() ? Integer.parseInt(t.nextToken()) : ld;
+            } catch (NumberFormatException e) {
+                return;
+            }
+            if (shiftArmed) {
+                shiftArmed = false;
+                TeleSound.keep(false);
+            }
+            if (shiftOwn) {
+                shiftOwn = false;
+                RgdBus.note(TeleSound.release("direct mode"));
+            }
+            TeleShift.red = red;
+            TeleShift.lead = ld < 0 ? 0 : ld > 500 ? 500 : ld;
+            TeleShift.direct = dev;
+            boolean rxLive = layout.link && (!demo || TeleLink.demoSweep);
+            TeleShift.demoFeed = demo && TeleLink.demoSweep;
+            TeleShift.live = rxLive;
+            return;
+        }
         if (sb.startsWith("loop") || sb.startsWith("quiet")) {
             // tele54: "quiet" = the ringtone repeats silently on a requested (not faded-in) connection
             // while armed and is only faded in at the shift point (user's idea; run4: silent until then)
@@ -1901,11 +1943,14 @@ public final class TeleView implements Runnable {
             // stops 100 rpm below. In Tiptronic (selector ch 31 = 14) with drive select Dynamic the
             // connection stays held the whole time, so the sound starts without the fade-in.
             int red = 6200;
+            int ld = 150; // tele55: run5, the ringtone is heard 120-160 ms after the play call
             try {
                 red = t.hasMoreTokens() ? Integer.parseInt(t.nextToken()) : red;
+                ld = t.hasMoreTokens() ? Integer.parseInt(t.nextToken()) : ld;
             } catch (NumberFormatException e) {
                 return;
             }
+            TeleShift.lead = ld < 0 ? 0 : ld > 500 ? 500 : ld;
             // tele53: with live board data the start and stop are decided on each received rpm frame
             // (TeleShift, raw rpm); this tick (smoothed rpm, waits on the HMI thread) only holds the
             // connection. Demo stays here.
