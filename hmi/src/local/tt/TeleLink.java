@@ -123,6 +123,7 @@ final class TeleLink implements Runnable {
         }
         Thread t = new Thread(new TeleLink(), "tt-tele-rx");
         t.setDaemon(true);
+        t.setPriority(Thread.MAX_PRIORITY); // tele52: receive and ack at once, ahead of the busy HMI threads
         t.start();
     }
 

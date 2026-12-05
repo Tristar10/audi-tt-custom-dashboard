@@ -24,6 +24,7 @@ public final class TeleGlide {
     private final long[] segAt = new long[TeleLayout.CHANNELS];
     private final long[] seenAt = new long[TeleLayout.CHANNELS];
     private final boolean[] live = new boolean[TeleLayout.CHANNELS];
+    private long lastNow; // tele52: the previous catch-up tick
 
     /** tele51: forget the catch-up positions (view hidden, or catch-up turned off). */
     public void reset() {
@@ -41,6 +42,8 @@ public final class TeleGlide {
      */
     public void catchUp(TeleLayout t, long now, long[] at, int ms) {
         double span = ms < 1 ? 1.0 : (double) ms;
+        long prevTick = lastNow > 0 && lastNow < now ? lastNow : now;
+        lastNow = now;
         for (int k = 0; k < CH.length; k++) {
             int ch = CH[k];
             if (!t.has[ch]) {
@@ -62,7 +65,9 @@ public final class TeleGlide {
             if (fresh) {
                 from[ch] = shown[ch];
                 to[ch] = v;
-                segAt[ch] = a > 0 && a <= now ? a : now;
+                // tele52: no arrival time (demo): it came after the previous tick, not now (a new
+                // value every tick restarted the move at 0 % and froze the needle)
+                segAt[ch] = a > 0 && a <= now ? a : prevTick;
                 seenAt[ch] = a;
             }
             double f = (now - segAt[ch]) / span;

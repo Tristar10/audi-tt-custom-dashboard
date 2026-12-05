@@ -441,7 +441,15 @@ public final class TeleView implements Runnable {
     private static TeleLayout warmLayout;
     private static int warmKey = Integer.MIN_VALUE;
     private static int warmStep;
+    private static int warmCount;
     private static long idleSince;
+    /** tele52: set (HMI thread) when a view's nodes were built anew: warm that set again. */
+    private static volatile boolean warmRestart;
+
+    /** tele52: nodes and warm state per view and slot count. */
+    private static Long viewKey(int key, int count) {
+        return new Long(((long) key << 16) | (count & 0xFFFF));
+    }
 
     /** One warm step if due; true when a warm job was posted. Tick thread. */
     private static boolean warmRev(long now, TeleLayout cur, TeleFrame shown) {
@@ -455,12 +463,17 @@ public final class TeleView implements Runnable {
         if (now - idleSince < 1000L) {
             return false;
         }
-        Integer k = new Integer(shown.key);
+        Long k = viewKey(shown.key, shown.count);
+        if (warmRestart) {
+            warmRestart = false;
+            warmKey = Integer.MIN_VALUE; // tele52: a set was built anew
+        }
         if (WARM_DONE.containsKey(k)) {
             return false;
         }
-        if (warmKey != shown.key) {
+        if (warmKey != shown.key || warmCount != shown.count) {
             warmKey = shown.key;
+            warmCount = shown.count;
             warmStep = 0;
         }
         if (warmStep >= WARM_RPM.length * 2) {
@@ -1069,7 +1082,7 @@ public final class TeleView implements Runnable {
                 root.removeAllChildren(); // rotation or font changed: every node is placed anew
                 VIEWS.clear();
             }
-            Integer vk = new Integer(f.key);
+            Long vk = viewKey(f.key, f.count); // tele52: per slot count too
             ViewNodes vn = (ViewNodes) VIEWS.get(vk);
             if (vn == null || vn.slots.length != f.count) {
                 if (vn != null) {
@@ -1084,6 +1097,22 @@ public final class TeleView implements Runnable {
                     vn.slots[i] = s;
                 }
                 VIEWS.put(vk, vn);
+                WARM_DONE.remove(vk); // tele52: new nodes have no pictures yet
+                warmRestart = true;
+                if (VIEWS.size() > 8) {
+                    // cap: keep only this set (as before tele52, once in a while)
+                    java.util.Enumeration en = VIEWS.elements();
+                    while (en.hasMoreElements()) {
+                        ViewNodes o = (ViewNodes) en.nextElement();
+                        if (o != vn) {
+                            root.remove(o.group);
+                        }
+                    }
+                    VIEWS.clear();
+                    VIEWS.put(vk, vn);
+                    WARM_DONE.clear();
+                    note = new StringBuffer(note == null ? "" : note).append(" (node sets capped)").toString();
+                }
                 note = new StringBuffer(note == null ? "" : note).append(" built ").append(f.count).append(" slots")
                     .toString();
             }

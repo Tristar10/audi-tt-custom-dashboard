@@ -474,6 +474,25 @@ added was the version-49 `WavePlayerMaster$DSIWavePlayerListenerImpl` (the wave 
 replacing a version-49 class also hung navigation in v5 (map Context). tele38 = tele37 without that
 override (`patchWaveSpy` off); the sound lab works the same, only the native answers are not logged.
 
+### tele52: receiver priority, catch-up fix, node sets per slot count (2026-12-04)
+
+Findings that led here (run2 + 240 fps cluster videos + OpenHaldex v1.1.47-1.1.50 board timing):
+- The cluster shows every frame we draw (60 Hz screen); tick 16 reaches about 49 frames/s parked.
+- Our rpm trailed the stock needle by about 100 ms at the start of a blip and held values for about 90 ms.
+  The board reads 0x0A8 (MO_Drehzahl_01) at 100 Hz, clean. The holds were ESP32 Wi-Fi power save, left on
+  by an Arduino setSleep bug (fixed in OpenHaldex v1.1.50). The remaining board-to-MMI ack round trip is
+  10-90 ms.
+- The car's own vehicle-states feed carries engineSpeed, boost, torque and pedal, but only 10-20 updates/s.
+
+Changes:
+- `tt-tele-rx` runs at `Thread.MAX_PRIORITY`.
+- Catch-up: a value without an arrival time (demo) starts its move at the previous tick. Before, the
+  demo needle froze.
+- `VIEWS` is keyed by view key and slot count. A frame with a different slot count used to replace the
+  set and lose its pictures: 8 rebuilds of 0.5 s on one drive, after which the limiter pictures were
+  uploaded live (40-140 ms frames). A new set is pre-warmed again (`warmRestart`). The cap is 8 sets.
+- Jar cd981773.
+
 ### tele51: catch-up instead of the glide (2026-12-04, off by default)
 
 The glide always showed values one whole sample late (about 40 ms at 25 Hz). Catch-up
