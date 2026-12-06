@@ -1043,3 +1043,10 @@ interval p50/p95/max and swap time every 2 s (`/tmp/ttovl.log`). `ttovl.sh SEC [
 905 = 61 16 19 on screen, runs it and returns with `dmdt sb 0`. Build:
 `arm-unknown-nto-qnx6.5.0eabi-gcc -O2 -std=gnu99 -Wall -Wextra -mfloat-abi=softfp ttovl.c -o ttovl`
 in the `mhi2-qnx65-armv7-public:4.9` image. Not run on the car yet.
+
+## tele56 and the overlay strip (2026-12-06)
+
+- **Direct shift sound (ANN2):** run7 stuck on one repeating fragment after about a minute. tele55 killed `nvaudio_play` in the middle of the sound at every pull, while run5's play-to-the-end never stuck. tele56 plays one 0.68 s clip (`shift-clip.wav`, 5 ms fades) to its end and restarts it while the revs stay at the shift point. A player is killed only if it hangs for 3 s, followed by a short silence on the channel. Rescue: `sh tt.sh tele shiftsound unstick`.
+- **Ringtone lead:** 250 ms by default (run7).
+- **ovl1 result:** 58.5 fps before its layer list was shown, then 24-32 fps over the HMI. The Java view runs at 25. The display manager composites every window on the GPU.
+- **Overlay strip:** `gauges/tools/OvlStrip.java` exports our Classic strip fully lit as ttovl's picture (car font). ttovl tints it to the strip's colour step and cuts it square at the rpm. The check sheet shows it matching the Java strip. Java must hide its own fill while the overlay runs.
