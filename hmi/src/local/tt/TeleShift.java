@@ -33,7 +33,7 @@ final class TeleShift implements Runnable {
      * 5000 rpm/s it came in at the limiter. The sound now starts when the rpm, carried on at its
      * current rate for this long, would reach the shift point (at most 1000 rpm early).
      */
-    static volatile int lead = 150;
+    static volatile int lead = 250; // tele56: run7, user: "need more lead time at 250"
     /** tele55: play straight into this NVIDIA channel (TeleDirect) instead of the ringtone; null = ringtone. */
     static volatile String direct;
 

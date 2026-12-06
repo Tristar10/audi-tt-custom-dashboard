@@ -1943,7 +1943,7 @@ public final class TeleView implements Runnable {
             // stops 100 rpm below. In Tiptronic (selector ch 31 = 14) with drive select Dynamic the
             // connection stays held the whole time, so the sound starts without the fade-in.
             int red = 6200;
-            int ld = 150; // tele55: run5, the ringtone is heard 120-160 ms after the play call
+            int ld = 250; // tele56 (run7, user): 250 ms; tele55 had 150 (run5: heard 120-160 ms after the play call)
             try {
                 red = t.hasMoreTokens() ? Integer.parseInt(t.nextToken()) : red;
                 ld = t.hasMoreTokens() ? Integer.parseInt(t.nextToken()) : ld;

@@ -103,6 +103,28 @@ public class TelePreview {
         return v;
     }
 
+    /**
+     * The car's own font when -Dtt.fonts=DIR names the firmware's eso/hmi/fonts folder (Audi Type
+     * Display High, bold and normal); Bahnschrift otherwise.
+     */
+    private static Font[] carFonts;
+
+    static Font font(boolean bold, int size) {
+        String dir = System.getProperty("tt.fonts");
+        if (dir != null && carFonts == null) {
+            try {
+                carFonts = new Font[] {
+                    Font.createFont(Font.TRUETYPE_FONT, new File(dir, "AudiTypeDisplayHigh-Normal_13.ttf")),
+                    Font.createFont(Font.TRUETYPE_FONT, new File(dir, "AudiTypeDisplayHigh-Bold_7.ttf"))};
+            } catch (Exception e) {
+                throw new RuntimeException(e);
+            }
+        }
+        if (carFonts != null)
+            return carFonts[bold ? 1 : 0].deriveFont((float) size);
+        return new Font(FONT, bold ? Font.BOLD : Font.PLAIN, size);
+    }
+
     private static TeleLayout base() {
         TeleLayout t = new TeleLayout();
         t.link = true;
@@ -188,7 +210,7 @@ public class TelePreview {
                 ic.setRGB(0, 0, iw, ih, px, 0, iw);
                 g.drawImage(ic, t.x[i], t.y[i], null);
             } else {
-                Font f = new Font(FONT, t.bold[i] ? Font.BOLD : Font.PLAIN, t.size[i]);
+                Font f = font(t.bold[i], t.size[i]);
                 g.setFont(f);
                 FontMetrics fm = g.getFontMetrics(f);
                 int tw = fm.stringWidth(t.text[i]);
