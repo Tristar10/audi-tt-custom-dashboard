@@ -47,6 +47,9 @@ public class SimOvl {
         File out = new File(a[0]);
 
         // the texture: the lit strip (ice to sakura, dark numbers) fully lit; and the all-red one
+        // the sim paints its strip pictures once, at the first frame, with that frame's shift point:
+        // paint them at the real one (6400) first, or the ice-to-sakura fade lands past the strip's end
+        shot(0, 6400, true, true);
         TeleStrip ps = TeleStrip.paint(lay);
         BufferedImage lit = shot(8000, 20000, true, false);
         BufferedImage red = shot(8000, 6400, true, false);
