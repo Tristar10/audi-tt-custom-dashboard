@@ -478,6 +478,25 @@ shot)
     n=0; while test $n -lt 10 && ! test -s "$f"; do sleep 1; n=$((n+1)); done
     if test -s "$f"; then say "Saved $f ($(ls -l "$f" | awk '{print $5}') bytes)."; else say 'No file yet: grep "tt shot" /tmp/tt-rgd.log'; fi
     ;;
+backup)
+    # tele57 (user 2026-12-06: "make sure we have one version backup"): one known-good jar on flash
+    B=$K/tt-zoom-backup.jar
+    case "${2:-}" in
+    save|new)
+        if test -f "$B" && test "${2:-}" != new; then
+            if test "$("$T" "$B")" = "$("$T" "$JAR")"; then say "The running jar is already the backup ($("$T" "$B"))."; exit 0; fi
+            say "A backup exists already ($("$T" "$B")), kept. Replace it with the running jar: sh tt.sh backup new"; exit 1
+        fi
+        rw; cp "$JAR" "$B" || { ro; say 'Backup failed, nothing changed.'; exit 1; }; ro
+        say "Backed up the running jar ($("$T" "$B")) to $B. Back to it any time: sh tt.sh backup restore";;
+    restore)
+        test -f "$B" || { say 'No backup yet (sh tt.sh backup save).'; exit 1; }
+        rw; cp "$B" "$JAR" || { ro; say 'Restore failed.'; exit 1; }; ro
+        say "Jar restored from the backup ($("$T" "$JAR")). Restart the MMI to load it.";;
+    *)  if test -f "$B"; then say "backup  $("$T" "$B")"; else say 'backup  none'; fi
+        say "running $("$T" "$JAR")"
+        say 'Usage: sh tt.sh backup save | new | restore   (save keeps an existing backup; new replaces it)';;
+    esac;;
 tele)
     # The view's receiver needs UDP 49160. ttlink (the link-test tool) binds the same port; only one
     # can hold it, so the view stops a running ttlink. Nothing else is touched.

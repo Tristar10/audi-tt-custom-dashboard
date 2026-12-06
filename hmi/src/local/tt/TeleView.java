@@ -180,6 +180,9 @@ public final class TeleView implements Runnable {
     private static boolean started;
     private static volatile boolean on;
     private static volatile boolean demo;
+    /** tele57: /tmp/tt-ovl-strip exists while ttovl draws the lit strip (ttovl.sh makes and removes it). */
+    private static final File OVL_FILE = new File("/tmp/tt-ovl-strip");
+    private static volatile boolean ovlStrip;
     private static volatile boolean pending;
     private static volatile boolean mapNow;
     private static volatile float rotScale = 1f;
@@ -399,6 +402,7 @@ public final class TeleView implements Runnable {
                         layout.bloomArt = CAR[TeleLayout.SP_BLOOM] != null && CAR[TeleLayout.SP_EMBLEM] != null
                             && CAR[TeleLayout.SP_BLOOM_HOT] != null;
                         layout.paintedStrip = stripLoaded();
+                        layout.ovlStrip = ovlStrip; // tele57
                         applyShift(layout);
                         layout.overflow = false;
                         layout.build(view, UI.page());
@@ -555,6 +559,7 @@ public final class TeleView implements Runnable {
         w.bloomArt = cur.bloomArt;
         w.shadows = cur.shadows;
         w.paintedStrip = cur.paintedStrip;
+        w.ovlStrip = cur.ovlStrip;
         w.testData = cur.testData;
         int rpm = WARM_RPM[warmStep / 2];
         w.val[TeleLayout.CH_RPM] = rpm * 1000;
@@ -1679,6 +1684,12 @@ public final class TeleView implements Runnable {
         demo = DEMO_FILE.exists();
         String dl = demo ? readLine(DEMO_FILE) : null;
         TeleLink.demoSweep = dl != null && dl.startsWith("sweep"); // tele54
+        boolean ovl = OVL_FILE.exists();
+        if (ovl != ovlStrip) {
+            ovlStrip = ovl;
+            RgdBus.note(ovl ? "tele ovl: ttovl draws the lit strip, edge and dark numbers; this view leaves them out, no shadows, no HMI rest pause"
+                : "tele ovl: this view draws the whole strip again; shadows and HMI rest pause as set");
+        }
         TeleKeys.install();
         TeleKeys.readSwitches();
         String sp = readLine(SHOT_FILE);
@@ -1691,7 +1702,8 @@ public final class TeleView implements Runnable {
             BEEP_FILE.delete();
             RgdBus.note(beepCmd(bl));
         }
-        hmiSleepWanted = HMISLEEP_RAM.exists() || HMISLEEP_FLASH.exists();
+        // tele57 (user: "default the busy mode on so it has full power"): no HMI rest pause while ttovl runs
+        hmiSleepWanted = HMISLEEP_RAM.exists() || HMISLEEP_FLASH.exists() || ovlStrip;
         String rl = readLine(RXLOG_FILE);
         if (rl != null || RXLOG_FILE.exists()) {
             RXLOG_FILE.delete();
@@ -1773,7 +1785,8 @@ public final class TeleView implements Runnable {
             cv = cv < 5 || cv > 200 ? 0 : cv;
         }
         catchMs = cv;
-        shadows = !(SHADOWS_OFF_RAM.exists() || SHADOWS_OFF_FLASH.exists());
+        // tele57 (user: "don't do unnecessary stuff like the shadows"): no shadows while ttovl runs
+        shadows = !(SHADOWS_OFF_RAM.exists() || SHADOWS_OFF_FLASH.exists() || ovlStrip);
         if (!themeOn) {
             THEME[0] = null;
             THEME[1] = null;

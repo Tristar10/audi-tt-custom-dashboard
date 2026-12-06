@@ -273,6 +273,11 @@ public final class TeleLayout {
     public boolean boostPsi = false;
     /** Draw the rev strip as TeleStrip's two pictures (STRIP slots) instead of pieces (tele8 probe). */
     public boolean paintedStrip = false;
+    /**
+     * tele57: the native overlay (ttovl, displayable 61) draws the lit strip, its white edge and the
+     * strip numbers on top; this view leaves them out (track, ticks and red zone stay). Painted strip only.
+     */
+    public boolean ovlStrip = false;
     /** Itasha theme on: the notch's fill is see-through so the theme's rings show behind the gear. */
     public boolean themed = false;
     /** Soft drop shadows under texts and a recessed look on bars (2026-11-25); icons carry their own. */
@@ -451,7 +456,7 @@ public final class TeleLayout {
             int i0 = add(STRIP, TeleStrip.X0, TeleStrip.Y0, TeleStrip.W, TeleStrip.H, WHITE, true);
             size[i0] = 0;
             int i1 = add(STRIP, TeleStrip.X0, TeleStrip.Y0, clipW, TeleStrip.H, WHITE,
-                link && clipW > 0 && !(over && !blink));
+                link && clipW > 0 && !(over && !blink) && !ovlStrip);
             size[i1] = over ? 2 : 1; // 2: the all-red lit picture from the shift point
         }
         for (int k = 0; k < 3 && !paintedStrip; k++) {
@@ -524,7 +529,7 @@ public final class TeleLayout {
             double se = rpmToS(rpm);
             tp(se, pa);
             double hv = half(se) / Math.max(0.5, -pa[3]);
-            box(rd(pa[0]) - 2, rd(pa[1] - hv) + 2, 3, rd(2 * hv) - 4, 0xFFFFFFFF, !(over && !blink));
+            box(rd(pa[0]) - 2, rd(pa[1] - hv) + 2, 3, rd(2 * hv) - 4, 0xFFFFFFFF, !(over && !blink) && !(ovlStrip && paintedStrip));
         }
         // Shift point: a red cut across the strip where the fat middle ends.
         box(TP_X[2] - 1, TP_Y[2] - HALF_MAX - 4, 3, 2 * HALF_MAX + 8, RED, true); // vertical (user 2026-11-24)
@@ -556,8 +561,11 @@ public final class TeleLayout {
             tp(k * 1000 >= barToRpm ? sk0 - 14 : sk0, pa);
             // tele44: the dark (lit strip) and the normal version are two texts, one shown: the flash
             // only switches visibility instead of recolouring both texts ten times a second
-            text(rd(pa[0]), rd(pa[1] - 0.46 * sz), sz, true, CENTER, nc, Integer.toString(k), !litK);
-            text(rd(pa[0]), rd(pa[1] - 0.46 * sz), sz, true, CENTER, DARK_TEXT, Integer.toString(k), litK);
+            // tele57: with ttovl on, the light numbers stay (its lit picture covers them where lit)
+            // and ttovl draws the dark ones, so none of this follows this view's rpm
+            boolean own = !(ovlStrip && paintedStrip);
+            text(rd(pa[0]), rd(pa[1] - 0.46 * sz), sz, true, CENTER, nc, Integer.toString(k), !litK || !own);
+            text(rd(pa[0]), rd(pa[1] - 0.46 * sz), sz, true, CENTER, DARK_TEXT, Integer.toString(k), litK && own);
         }
 
         boolean hxPage = page == PAGE_HALDEX;
