@@ -1058,3 +1058,15 @@ in the `mhi2-qnx65-armv7-public:4.9` image. Not run on the car yet.
 - **tele57** (`TeleLayout.ovlStrip`, `/tmp/tt-ovl-strip` made by `ttovl.sh`): the jar leaves out its lit strip, white edge and dark numbers (light numbers stay, so nothing there follows its rpm), turns shadows off and the HMI rest pause off while ttovl runs.
 - **Check:** `gcc -DPCTEST ttovl.c` composites from the kit's file over the simulator's tele57 frame; 24 cases (every number switch, the shift point, the red cut, flash on/off) match the jar alone within 2 levels.
 - **Backup:** `sh tt.sh backup save | new | restore` keeps one known-good jar at `/mnt/app/root/tt/tt-zoom-backup.jar`.
+
+### Run8 car results (2026-12-06)
+
+- ttovl costs 1-4 % of one core (`hogs`, 3 s blocks); with the display manager and GPU driver's extra work about 7 %. About 2.8 of the 4 cores stay idle; Java is ~65 % of one core either way. Priority (`on -p 13`), the 4th core (`on -C 3`) and every-frame drawing (`-r`) changed nothing.
+- Over the jar's view running its 30 fps demo sweep, frames were 33-50 ms apart (20-30 fps; swap waits a 16 ms vsync, then misses one or two). With the demo off (the jar idle) they were 17 ms apart (60 fps). The limit is the shared GPU/composition with the jar's redraw, not the CPU. The "drawn/2s" count is low whenever the sweep idles at 1500; the back-to-back interval is the measure.
+
+## tele58 + ovl3: the overlay strip on live rpm (2026-12-06)
+
+User after run8: "it looks perfect. let's move it over".
+- **tele58** (`TeleOvl`): while ttovl runs, the receive thread passes each rpm frame straight on (UDP `127.0.0.1:49171`, 16 bytes `TOV1`, rpm, shift point, flags 1 link / 2 view showing / 4 demo sweep); the tick thread sends a heartbeat (rpm -1 when the rpm comes from the board). `/tmp/tt-ovl-strip` only counts while fresh (< 4 s, whole-second file times): ttovl refreshes it every second (`-F`), so a dead ttovl gives the strip back to the jar.
+- **ttovl ovl3**: `-u PORT` live input (non-blocking, newest packet wins, `select` instead of the idle sleep so a new rpm draws at once); blank when the view is off, no link, or nothing for 1.5 s; demo flag = its own sweep as before; `-t 0` runs until Ctrl-C; logs packets/2s and "arrival to shown" (packet to swap). Same look and PC check as ovl2. Needs `libsocket.so.3` (as `ttlink`).
+- **Limits:** still on test layer list 905 (`ttovl.sh`): any HMI layer switch (other screen, nav banner, call) hides the overlay while the jar still leaves the strip out until Ctrl-C. A permanent place needs 61 in the HMI's own cockpit lists (10/89, `Layers`), and 89 already holds 3 windows (20 16 19) - whether the display takes a 4th is unknown. While driving, the jar still redraws its other values, so the overlay may stay at 20-30 fps; the gain to look for is lag (no HMI queue).

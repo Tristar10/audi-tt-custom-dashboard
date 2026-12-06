@@ -423,6 +423,7 @@ final class TeleLink implements Runnable {
                 }
             }
             if (rpmIn) {
+                TeleOvl.rpm(rpmV); // tele58: straight on to the native overlay, when it runs
                 TeleShift.rpm(rpmV, now); // tele53: after the ack; only hands the value over
             }
         } else if (n >= 11 && magic(b, 'T', 'T', 'P', '1')) {

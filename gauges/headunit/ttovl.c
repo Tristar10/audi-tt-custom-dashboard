@@ -14,20 +14,25 @@
  * The jar (tele57) leaves out its own lit strip, edge and dark numbers while /tmp/tt-ovl-strip exists
  * (ttovl.sh makes and removes it); its track, ticks, red zone and light numbers stay underneath.
  *
- * rpm: the jar's demo sweep (TeleLink.sweepRpm, 1st gear) on the same wall clock as the jar
- * (CLOCK_REALTIME = System.currentTimeMillis), so both agree; the flash phase is the jar's too
- * ((ms / 100) % 2). Nothing is fed from the jar yet.
+ * rpm (ovl3, with -u): live from the jar (TeleOvl, tele58) over UDP on 127.0.0.1 - each rpm the
+ * board sends, passed on by the jar's receive thread as it arrives, plus the jar's heartbeat each
+ * tick (view showing, link, demo sweep, shift point for the gear). Blank while the view is off, the
+ * link is down or nothing came for 1.5 s. With the demo sweep (or without -u) ttovl runs the jar's
+ * sweep itself (TeleLink.sweepRpm, 1st gear) on the same wall clock as the jar (CLOCK_REALTIME =
+ * System.currentTimeMillis). The flash phase is the jar's ((ms / 100) % 2).
  *
  * Kept light on purpose (user: optimise, no unnecessary work): the textures are uploaded once; a
  * frame is only drawn and swapped when what it shows changes (cut, picture, edge, numbers); only the
  * strip's rectangle is cleared and drawn (scissor) after the first frames; nearest filtering; one
  * shader; no per-frame allocation or file access. -r draws every frame (for comparison).
  *
- *   ttovl [-d ID] [-W W] [-H H] [-a 0|1] [-t SEC] [-l LOG] [-f FILE] [-s SHIFT] [-L MS] [-r]
+ *   ttovl [-d ID] [-W W] [-H H] [-a 0|1] [-t SEC] [-l LOG] [-f FILE] [-s SHIFT] [-L MS] [-r] [-u PORT] [-F FILE]
  *     -d  displayable id, default 61 (layer list: dmdt dc 905 61 16 19; dmdt sc 0 905)
  *     -W -H  window size, default 1440 x 542 (the HMI layer's size)
  *     -a  1 = 8-bit alpha channel (default), 0 = dmminimal's exact config (no alpha)
- *     -t  stop after SEC seconds, default 120 (Ctrl-C stops earlier)
+ *     -t  stop after SEC seconds, default 120, 0 = until Ctrl-C
+ *     -u  live rpm from the jar on this UDP port (tele58: 49171)
+ *     -F  switch file to keep fresh every second while drawing (the jar's /tmp/tt-ovl-strip), removed at the end
  *     -l  log file, default /tmp/ttovl.log ("-" for none)
  *     -f  strip file, default /tmp/ovl-strip.rgba
  *     -s  shift point, default 6000 (the sweep runs in 1st gear; ttovl.sh reads the jar's setting)
@@ -49,6 +54,13 @@
 #include <unistd.h>
 #ifndef PCTEST
 #include <dlfcn.h>
+#include <fcntl.h>
+#include <utime.h>
+#include <arpa/inet.h>
+#include <netinet/in.h>
+#include <sys/select.h>
+#include <sys/socket.h>
+#include <sys/time.h>
 #endif
 
 /* ---- strip file (TTS4) and the look logic, shared with the PC check ---- */
@@ -545,6 +557,76 @@ static void on_signal(int s)
     stop = 1;
 }
 
+/*
+ * ovl3: the jar's live feed (TeleOvl, tele58), UDP on 127.0.0.1. Packet "TOV1", rpm (-1 = state
+ * only), shift point, flags (1 link, 2 view showing, 4 demo sweep), 16 bytes big-endian.
+ */
+#define FEED_LINK 1
+#define FEED_SHOW 2
+#define FEED_DEMO 4
+static int feed_fd = -1;
+static int feed_rpm, feed_shift = 6000, feed_flags, feed_n;
+static long long feed_at;       /* mono_us of the last packet; 0 = none yet */
+static long long feed_rpm_at;   /* mono_us of the last packet that carried an rpm */
+
+static int feed_open(int port)
+{
+    struct sockaddr_in a;
+    int fd = socket(AF_INET, SOCK_DGRAM, 0);
+    if (fd < 0) return -1;
+    memset(&a, 0, sizeof a);
+    a.sin_family = AF_INET;
+    a.sin_port = htons((unsigned short) port);
+    a.sin_addr.s_addr = htonl(INADDR_LOOPBACK);
+    if (bind(fd, (struct sockaddr *) &a, sizeof a) < 0) {
+        close(fd);
+        return -1;
+    }
+    fcntl(fd, F_SETFL, fcntl(fd, F_GETFL) | O_NONBLOCK);
+    return fd;
+}
+
+static int be32(const unsigned char *b)
+{
+    return (int) ((unsigned) b[0] << 24 | (unsigned) b[1] << 16 | (unsigned) b[2] << 8 | b[3]);
+}
+
+/* Takes every waiting packet (the newest wins); 1 when a new rpm came. */
+static int feed_poll(void)
+{
+    unsigned char b[64];
+    int got = 0;
+    for (;;) {
+        ssize_t n = recv(feed_fd, b, sizeof b, 0);
+        if (n < 0) break;
+        if (n < 16 || memcmp(b, "TOV1", 4)) continue;
+        long long now = mono_us();
+        int r = be32(b + 4);
+        feed_shift = be32(b + 8);
+        feed_flags = be32(b + 12);
+        feed_at = now;
+        feed_n++;
+        if (r >= 0) {
+            feed_rpm = r;
+            feed_rpm_at = now;
+            got = 1;
+        }
+    }
+    return got;
+}
+
+/* Waits up to ms for a packet (idle loop), instead of a plain sleep: a new rpm is drawn at once. */
+static void feed_wait(int ms)
+{
+    fd_set s;
+    struct timeval tv;
+    FD_ZERO(&s);
+    FD_SET(feed_fd, &s);
+    tv.tv_sec = 0;
+    tv.tv_usec = ms * 1000;
+    select(feed_fd + 1, &s, NULL, NULL, &tv);
+}
+
 static GLuint shader(GLenum type, const char *src)
 {
     GLuint s = glCreateShader(type);
@@ -659,9 +741,10 @@ static int cmp_ll(const void *a, const void *b)
 
 int main(int argc, char **argv)
 {
-    int did = 61, alpha = 1, secs = 120, shift = 6000, lead = 0, every = 0, i;
+    int did = 61, alpha = 1, secs = 120, shift = 6000, lead = 0, every = 0, port = 0, i;
     const char *logname = "/tmp/ttovl.log";
     const char *file = "/tmp/ovl-strip.rgba";
+    const char *flag = NULL;
     for (i = 1; i < argc; i++) {
         const char *o = argv[i];
         const char *v = i + 1 < argc ? argv[i + 1] : NULL;
@@ -676,6 +759,8 @@ int main(int argc, char **argv)
         else if (!strcmp(o, "-f")) file = v;
         else if (!strcmp(o, "-s")) shift = atoi(v);
         else if (!strcmp(o, "-L")) lead = atoi(v);
+        else if (!strcmp(o, "-u")) port = atoi(v);
+        else if (!strcmp(o, "-F")) flag = v;
         else goto usage;
         i++;
     }
@@ -835,23 +920,65 @@ int main(int argc, char **argv)
     }
     free(fbuf);
     fbuf = NULL;
-    say("ttovl: textures up in %.1f ms; drawing, stops after %d s or Ctrl-C\n", (mono_us() - u0) / 1000.0, secs);
+    if (secs > 0) {
+        say("ttovl: textures up in %.1f ms; drawing, stops after %d s or Ctrl-C\n", (mono_us() - u0) / 1000.0, secs);
+    } else {
+        say("ttovl: textures up in %.1f ms; drawing until Ctrl-C\n", (mono_us() - u0) / 1000.0);
+    }
+    if (port > 0) {
+        feed_fd = feed_open(port);
+        if (feed_fd < 0) {
+            say("ttovl: cannot listen on 127.0.0.1:%d, stopping\n", port);
+            stop = 1;
+        } else {
+            say("ttovl: live rpm from the jar on 127.0.0.1:%d (blank until the jar's heartbeat says the view shows)\n", port);
+        }
+    }
 
-    long long start = mono_us(), lastSwap = 0, report = start + 2000000LL;
-    long long iv[STATS], sw_us[STATS], a[STATS], b[STATS];
-    int ni = 0, drawn = 0, loops = 0, total = 0, full = FULL_FRAMES, prevDrawn = 0;
-    long long maxiv = 0, maxsw = 0;
+    long long start = mono_us(), lastSwap = 0, report = start + 2000000LL, flagAt = start;
+    long long iv[STATS], sw_us[STATS], a[STATS], b[STATS], lat[STATS];
+    int ni = 0, nl = 0, drawn = 0, loops = 0, total = 0, full = FULL_FRAMES, prevDrawn = 0, feedSeen = 0;
+    long long maxiv = 0, maxsw = 0, maxlat = 0;
+    const char *src = "sweep";
     Look cur, last;
     memset(&last, 0, sizeof last);
     last.cut = -1;
-    while (!stop && mono_us() - start < secs * 1000000LL) {
+    while (!stop && (secs <= 0 || mono_us() - start < secs * 1000000LL)) {
         long long ms = wall_ms() + lead;
-        look_at(sweep_rpm(ms), shift, ms, &cur);
+        int rpm, sh = shift, fresh = 0;
+        if (feed_fd >= 0) {
+            fresh = feed_poll();
+            long long age = feed_at ? mono_us() - feed_at : 1LL << 40;
+            if (age > 1500000LL || !(feed_flags & FEED_SHOW) || !(feed_flags & FEED_LINK)) {
+                rpm = 0; /* blank: the view is off, no link, or the jar went quiet */
+                src = age > 1500000LL ? "no feed" : !(feed_flags & FEED_SHOW) ? "view off" : "no link";
+            } else if (feed_flags & FEED_DEMO) {
+                rpm = sweep_rpm(ms);
+                src = "demo sweep";
+            } else {
+                rpm = feed_rpm;
+                src = "live";
+            }
+            sh = feed_shift;
+        } else {
+            rpm = sweep_rpm(ms);
+        }
+        look_at(rpm, sh, ms, &cur);
         loops++;
+        if (flag && mono_us() >= flagAt) {
+            /* tells the jar ttovl still draws (it gives the strip back when this stops for 4 s);
+               only refreshes the file ttovl.sh made, never makes it */
+            utime(flag, NULL);
+            flagAt += 1000000LL;
+        }
         if (!every && !full && same(&cur, &last)) {
             /* nothing new to show: no draw, no swap, nothing for the display manager to compose */
             prevDrawn = 0;
-            usleep(4000);
+            if (feed_fd >= 0) {
+                feed_wait(4);
+            } else {
+                usleep(4000);
+            }
         } else {
             draw(&cur, full > 0);
             if (full > 0) full--;
@@ -867,6 +994,12 @@ int main(int argc, char **argv)
                 if (d > maxiv) maxiv = d;
             }
             if (s1 - s0 > maxsw) maxsw = s1 - s0;
+            if (fresh && nl < STATS) {
+                /* live rpm: from its arrival here to the swap that shows it */
+                long long l = s1 - feed_rpm_at;
+                lat[nl++] = l;
+                if (l > maxlat) maxlat = l;
+            }
             lastSwap = s1;
             prevDrawn = 1;
             drawn++;
@@ -874,27 +1007,43 @@ int main(int argc, char **argv)
         }
         long long now = mono_us();
         if (now >= report) {
+            char fs[96] = "";
+            if (feed_fd >= 0) {
+                if (nl > 0) {
+                    memcpy(a, lat, nl * sizeof(long long));
+                    qsort(a, nl, sizeof(long long), cmp_ll);
+                    snprintf(fs, sizeof fs, ", %s, %d packets/2s, arrival to shown p50 %.1f max %.1f ms",
+                             src, feed_n - feedSeen, a[nl / 2] / 1000.0, maxlat / 1000.0);
+                } else {
+                    snprintf(fs, sizeof fs, ", %s, %d packets/2s", src, feed_n - feedSeen);
+                }
+                feedSeen = feed_n;
+            }
             if (ni > 0) {
                 memcpy(a, iv, ni * sizeof(long long));
                 memcpy(b, sw_us, ni * sizeof(long long));
                 qsort(a, ni, sizeof(long long), cmp_ll);
                 qsort(b, ni, sizeof(long long), cmp_ll);
-                say("ttovl %lld s: %d drawn/2s (%.1f fps while it changes), back-to-back interval p50 %.1f p95 %.1f max %.1f ms, "
-                    "swap p50 %.1f max %.1f ms, %d checks, rpm %d\n",
-                    (now - start) / 1000000LL, drawn, drawn / 2.0, a[ni / 2] / 1000.0, a[ni * 95 / 100] / 1000.0,
-                    maxiv / 1000.0, b[ni / 2] / 1000.0, maxsw / 1000.0, loops, cur.rpm);
+                say("ttovl %lld s: %d drawn/2s, back-to-back interval p50 %.1f p95 %.1f max %.1f ms, "
+                    "swap p50 %.1f max %.1f ms, %d checks, rpm %d%s\n",
+                    (now - start) / 1000000LL, drawn, a[ni / 2] / 1000.0, a[ni * 95 / 100] / 1000.0,
+                    maxiv / 1000.0, b[ni / 2] / 1000.0, maxsw / 1000.0, loops, cur.rpm, fs);
             } else {
-                say("ttovl %lld s: %d drawn/2s, %d checks, rpm %d\n", (now - start) / 1000000LL, drawn, loops, cur.rpm);
+                say("ttovl %lld s: %d drawn/2s, %d checks, rpm %d%s\n", (now - start) / 1000000LL, drawn, loops, cur.rpm, fs);
             }
             drawn = 0;
             loops = 0;
             ni = 0;
+            nl = 0;
             maxiv = 0;
             maxsw = 0;
+            maxlat = 0;
             report += 2000000LL;
         }
     }
     say("ttovl: stopping after %d drawn frames\n", total);
+    if (flag) unlink(flag); /* the jar draws the whole strip again within 1 s */
+    if (feed_fd >= 0) close(feed_fd);
     glDisable(GL_SCISSOR_TEST);
     glClear(GL_COLOR_BUFFER_BIT);
     eglSwapBuffers(dpy, surf);
@@ -908,7 +1057,7 @@ int main(int argc, char **argv)
     return 0;
 
 usage:
-    fprintf(stderr, "usage: ttovl [-d ID] [-W W] [-H H] [-a 0|1] [-t SEC] [-l LOG] [-f FILE] [-s SHIFT] [-L MS] [-r]\n");
+    fprintf(stderr, "usage: ttovl [-d ID] [-W W] [-H H] [-a 0|1] [-t SEC] [-l LOG] [-f FILE] [-s SHIFT] [-L MS] [-r] [-u PORT] [-F FILE]\n");
     return 2;
 }
 #endif

@@ -422,6 +422,8 @@ public final class TeleView implements Runnable {
                             rxStart(sec, "auto, at 15 km/h");
                         }
                         lastTickRpm = rpmNow;
+                        // tele58: ttovl's heartbeat (view on, link, demo sweep, shift point)
+                        TeleOvl.tick(true, layout.link, demo && TeleLink.demoSweep, !demo, layout.shiftRpm, rpmNow);
                         f = TeleFrame.of(layout, fkey);
                         f.rxAt = demo ? 0L : TeleLink.rxAt(TeleLayout.CH_RPM);
                         f.theme = theme;
@@ -429,6 +431,7 @@ public final class TeleView implements Runnable {
                     }
                 } else {
                     f = TeleFrame.hidden();
+                    TeleOvl.tick(false, false, false, false, layout.shiftRpm, 0); // tele58: ttovl blanks
                     fastTick = false;
                     flashNow = false;
                 }
@@ -1684,7 +1687,12 @@ public final class TeleView implements Runnable {
         demo = DEMO_FILE.exists();
         String dl = demo ? readLine(DEMO_FILE) : null;
         TeleLink.demoSweep = dl != null && dl.startsWith("sweep"); // tele54
-        boolean ovl = OVL_FILE.exists();
+        // tele58: ttovl touches the file every second while it draws; a stale file (ttovl gone
+        // without cleaning up) gives the strip back to this view within 4-5 s (file times are whole seconds)
+        long om = OVL_FILE.lastModified();
+        long oa = System.currentTimeMillis() - om;
+        boolean ovl = om > 0 && oa > -4000L && oa < 4000L;
+        TeleOvl.on = ovl;
         if (ovl != ovlStrip) {
             ovlStrip = ovl;
             RgdBus.note(ovl ? "tele ovl: ttovl draws the lit strip, edge and dark numbers; this view leaves them out, no shadows, no HMI rest pause"
