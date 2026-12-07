@@ -2025,6 +2025,22 @@ public final class TeleLayout {
         return i;
     }
 
+    // ---------------------------------------------------------------- tele59 reference sheet (TeleRef)
+
+    /** The glyph sheet starts: no slots, then a black screen. */
+    void refBegin() {
+        count = 0;
+        overflow = false;
+        box(0, 0, SCREEN_W, SCREEN_H, BG, true);
+    }
+
+    /** One sheet cell: s at (x0, y0), left aligned, no shadow, as the live texts of that style. */
+    void refText(int x0, int y0, int sz, boolean b, int c, String s) {
+        fastNow = true;
+        text(x0, y0, sz, b, LEFT, c, s, true);
+        fastNow = false;
+    }
+
     /** tele44: a fast-changing number: no shadow (fewer texts to re-render each update). */
     private int fastText(int x0, int y0, int sz, boolean b, int al, int c, String s, boolean v) {
         fastNow = true;

@@ -1070,3 +1070,36 @@ User after run8: "it looks perfect. let's move it over".
 - **tele58** (`TeleOvl`): while ttovl runs, the receive thread passes each rpm frame straight on (UDP `127.0.0.1:49171`, 16 bytes `TOV1`, rpm, shift point, flags 1 link / 2 view showing / 4 demo sweep); the tick thread sends a heartbeat (rpm -1 when the rpm comes from the board). `/tmp/tt-ovl-strip` only counts while fresh (< 4 s, whole-second file times): ttovl refreshes it every second (`-F`), so a dead ttovl gives the strip back to the jar.
 - **ttovl ovl3**: `-u PORT` live input (non-blocking, newest packet wins, `select` instead of the idle sleep so a new rpm draws at once); blank when the view is off, no link, or nothing for 1.5 s; demo flag = its own sweep as before; `-t 0` runs until Ctrl-C; logs packets/2s and "arrival to shown" (packet to swap). Same look and PC check as ovl2. Needs `libsocket.so.3` (as `ttlink`).
 - **Limits:** still on test layer list 905 (`ttovl.sh`): any HMI layer switch (other screen, nav banner, call) hides the overlay while the jar still leaves the strip out until Ctrl-C. A permanent place needs 61 in the HMI's own cockpit lists (10/89, `Layers`), and 89 already holds 3 windows (20 16 19) - whether the display takes a 4th is unknown. While driving, the jar still redraws its other values, so the overlay may stay at 20-30 fps; the gain to look for is lag (no HMI queue).
+
+## Option B: the whole view in C, and tele59 reference shots (2026-12-06)
+
+Run9 showed the jar's own redraws plus the hidden stock map are what keep the view slow while
+driving; the native strip alone (ovl3) reacts instantly. User decision: draw the whole telemetry
+view in C ("make the UI 1:1 matching + fix the existing text issues of the rpm gauge": the white
+jar numbers and the dark sprite numbers differ in size, the 3 sits too high, 1-8 must align).
+Plan: layer list `16 61` (the HMI on top, so the car's pop-ups - oil pressure, traction, drive
+select - and the tab bar stay visible; the map layer left out while the view shows); C draws
+background and every live part, the jar only handles the buttons, the link, settings, the buzzer,
+and rare things (the OpenHaldex control pop-up) that float over C on the HMI layer. Steps: Classic
+live, Sport live, Haldex pages, power page (curves cached, redrawn only when a band gets a new
+best), launch banners.
+
+**1:1 method.** Only text is drawn by the car itself (EAL text nodes, the car's font at
+`size * fontPct / 100`, node at `y + 0.82 size`, centred/right texts moved by
+`EALManager.getTextWidth`); boxes, quads, icons, the strip and the art are our own pictures. So:
+- **tele59** (`TeleRef`, `TeleRefJob`): `/tmp/tt-tele-ref` asks for one fixed frame, drawn from a
+  layout of its own (the session's curves and peaks stay): `static P` (the page with every slot
+  that changes with the data hidden: set 1 against no link, sets 2-6, an all-different set and the
+  other blink phase, matched as a longest common subsequence because the launch banner and the
+  Haldex axle dashes change the slot count), `d1`..`d6 P` (fixed data: 4200 / 5800 / 6300 / 6700
+  flash / launch armed / launch ready; power page with a fixed session curve), `sheet N` (every
+  character of every text style of both views, white on black, one cell each, clear of the stock
+  dials, tab bar and bottom bar; Classic only). Each frame writes its slot list or cell list to
+  `/tmp/tt-ref`; the first sheet also writes `metrics.txt` (the car's widths per character,
+  number-pair kerning, every string shown). The key bits 16+ give each request its own node set.
+- **`ttref.sh classic|sport|off`**: walks pages 0/2/3 and all sets (and the sheets), waits for the
+  jar's list, then takes the head unit's own screenshot of each (`/tmp/tt-shot`).
+- **`ttpopup.sh [S]`**: `dmdt gs` every 0.2 s (2 s watchdog, stops after three hung calls), logs
+  each change and all layer lists at the end, while the user presses drive select, start-stop, ESC.
+Checked in the simulator (`--ref` in the scratch copy): the backgrounds keep frames, art, labels
+and empty bars only; 7 sheets with the current text styles.

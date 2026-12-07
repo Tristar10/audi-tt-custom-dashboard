@@ -404,6 +404,29 @@ public final class TeleView implements Runnable {
                         layout.paintedStrip = stripLoaded();
                         layout.ovlStrip = ovlStrip; // tele57
                         applyShift(layout);
+                        if (TeleRef.on) {
+                            // tele59: a reference frame for the native view (ttref.sh); the live layout rests
+                            TeleRef.fontPct = fontPct;
+                            TeleLayout rl = TeleRef.frame(layout, view);
+                            if (TeleRef.takeMetrics()) {
+                                EALManager mm = TtPanel.ealManager();
+                                if (mm != null) {
+                                    try {
+                                        mm.getTerminal().getFramework().getHMIService().getEventDispatcher().postEvent(
+                                            new RunnableEvent(new TeleRefJob(mm, fontPct)));
+                                    } catch (Throwable t) {
+                                        RgdBus.note(new StringBuffer("tele ref: metrics not posted ").append(String.valueOf(t)).toString());
+                                    }
+                                }
+                            }
+                            int rkey = (small ? 1 : 0) | ((TeleRef.page & 3) << 2) | (rotGen << 4) | (TeleRef.code() << 16);
+                            fastTick = false;
+                            flashNow = false;
+                            TeleOvl.tick(false, false, false, false, layout.shiftRpm, 0);
+                            f = TeleFrame.of(rl, rkey);
+                            f.theme = TeleRef.what < 0 ? -1 : theme;
+                            prepareArt(f);
+                        } else {
                         layout.overflow = false;
                         layout.build(view, UI.page());
                         if (layout.overflow && !overflowNoted) {
@@ -428,6 +451,7 @@ public final class TeleView implements Runnable {
                         f.rxAt = demo ? 0L : TeleLink.rxAt(TeleLayout.CH_RPM);
                         f.theme = theme;
                         prepareArt(f);
+                        }
                     }
                 } else {
                     f = TeleFrame.hidden();
@@ -436,7 +460,7 @@ public final class TeleView implements Runnable {
                     flashNow = false;
                 }
                 if (f.sameAs(last) && !needMore) {
-                    if (show && probeMode < 0) {
+                    if (show && probeMode < 0 && !TeleRef.on) {
                         prewarm(now);
                         if (warmRev(now, layout, last)) {
                             continue; // a warm job is in flight
@@ -1611,12 +1635,12 @@ public final class TeleView implements Runnable {
         }
     }
 
-    private static IWrappedFont font(int style, int size) {
+    static IWrappedFont font(int style, int size) {
         Object f = HMITerminalImpl.fontLoader == null ? null : HMITerminalImpl.fontLoader.getFont(style, size);
         return f instanceof IWrappedFont ? (IWrappedFont) f : null;
     }
 
-    private static int textW(EALManager m, String s, IWrappedFont f, int size) {
+    static int textW(EALManager m, String s, IWrappedFont f, int size) {
         if (s.length() == 0) {
             return 0;
         }
@@ -1693,6 +1717,7 @@ public final class TeleView implements Runnable {
         long oa = System.currentTimeMillis() - om;
         boolean ovl = om > 0 && oa > -4000L && oa < 4000L;
         TeleOvl.on = ovl;
+        TeleRef.poll(); // tele59
         if (ovl != ovlStrip) {
             ovlStrip = ovl;
             RgdBus.note(ovl ? "tele ovl: ttovl draws the lit strip, edge and dark numbers; this view leaves them out, no shadows, no HMI rest pause"
