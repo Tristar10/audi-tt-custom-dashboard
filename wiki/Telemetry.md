@@ -1134,3 +1134,18 @@ and empty bars only; 7 sheets with the current text styles.
 - **Not done yet:** the car's own sheets and frames (ttcar), the other data sets and pages (the
   changing-slot mask is per slot list: at run time the jar has to mark them), the display side
   (ttovl's window code) and the jar sending the slot list.
+- **Car run (ttcar1, 2026-12-09):** all 34 frames, 7 sheets and `metrics.txt` came back (shots
+  1440 x 542, opaque). Car widths are whole pixels with **no kerning** at all, plus 216 whole
+  strings. C drawn from the car's static frame + sheets + widths against the car's own d1 frame:
+  every straight text (4200, temperatures, 62 %, 19 bar, strip numbers 1-8) matches pixel for
+  pixel; 3386 of 777 600 pixels differ by more than 24 levels: icon edges (the gear "3"), the
+  turned texts, and translucent pieces the car stacks differently from the slot order (the bars'
+  top band: car = fill, highlight, then the dark band; the boost bar's band lies over every
+  segment). No single global order (opaque first, translucent backwards or forwards) fits better
+  than the slot order: the next step measures the order per overlapping pair from d1-d6.
+- **rpm rate (parked, blips):** OpenHaldex 891 frames in 20 s = **44.6/s, every one with rpm**;
+  powertrain board 25.6/s. Gaps: 656 under 15 ms, 104 of 70-120 ms, 18 over 120 ms (max 836):
+  bursty Wi-Fi delivery, not the board.
+- **dmdt:** `gs` prints nothing on this unit (31 calls, rc 0, 0 bytes); `gc` works (162
+  contexts) and the lists stay the same during drive select, start-stop, ESC and volume pop-ups.
+  So the pop-ups do not show as a layer-list change here.

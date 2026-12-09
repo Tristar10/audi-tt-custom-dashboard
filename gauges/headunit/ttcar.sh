@@ -139,7 +139,8 @@ part4() {
     cp /tmp/tt-tele-rxlog.txt /tmp/tt-ref-rxlog.txt
     say "$(awk 'NR == 1 {print substr($0, 1, 400)}' /tmp/tt-tele-rxlog.txt)"
     # rows: ms board seq gap-ms board-gap delay rpm(x1000 rounded)
-    x=$(awk 'NR > 1 && NF >= 7 { t = $1; if ($2 == "OH") { oh++; if ($7 != "-") r++ } else if ($2 == "PT") pt++ }
+    # (2026-12-09: only the frame rows count; the file goes on with the HMI queue samples)
+    x=$(awk '($2 == "OH" || $2 == "PT") && $1 + 0 == $1 { if ($1 + 0 > t) t = $1 + 0; if ($2 == "OH") { oh++; if ($7 != "-") r++ } else pt++ }
          END { s = t / 1000; if (s < 1) s = 1;
                printf "ttcar: in %.1f s: OpenHaldex %d frames (%.1f/s), with rpm %d (%.1f/s); powertrain %d (%.1f/s)\n", s, oh, oh / s, r, r / s, pt, pt / s }' \
         /tmp/tt-tele-rxlog.txt); say "$x"
