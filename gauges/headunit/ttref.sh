@@ -7,15 +7,18 @@
 # while it runs. For each frame the request goes to /tmp/tt-tele-ref, the jar draws it (fixed data,
 # a layout of its own: your session's curves and peaks stay) and writes what it drew to
 # /tmp/tt-ref/NAME.txt, then the head unit's own screenshot (as sh tt.sh shot) goes to
-# /tmp/tt-ref/NAME.png. Copy the whole /tmp/tt-ref folder off afterwards.
+# /tmp/tt-ref-NAME.png. ttref1 (2026-12-09, first car run): /tmp on the head unit has no folders
+# (mkdir: Function not implemented) and no date command; the screenshot into /tmp/tt-ref/ never
+# came. So every file it keeps is a flat /tmp/tt-ref-* name (the jar's lists are copied there too):
+# scp 'root@10.173.189.1:/tmp/tt-ref-*' .
 R=/tmp/tt-tele-ref
 O=/tmp/tt-ref
-mkdir -p $O
+F=/tmp/tt-ref-
 fail=0
 
 # $1 request, $2 name: wait for the jar's NAME.txt, give the pictures time to load, then the screenshot
 frame() {
-    rm -f "$O/$2.txt" "$O/$2.png"
+    rm -f "$O/$2.txt" "$F$2.png" "$F$2.txt"
     echo "$1" > $R
     n=0
     while test $n -lt 25 && ! test -s "$O/$2.txt"; do sleep 1; n=$((n + 1)); done
@@ -24,12 +27,13 @@ frame() {
         fail=$((fail + 1))
         return 1
     fi
+    cp "$O/$2.txt" "$F$2.txt"
     sleep 3
-    echo "$O/$2.png" > /tmp/tt-shot
+    echo "$F$2.png" > /tmp/tt-shot
     n=0
-    while test $n -lt 15 && ! test -s "$O/$2.png"; do sleep 1; n=$((n + 1)); done
+    while test $n -lt 20 && ! test -s "$F$2.png"; do sleep 1; n=$((n + 1)); done
     sleep 1
-    if test -s "$O/$2.png"; then
+    if test -s "$F$2.png"; then
         echo "  $2 ok"
     else
         echo "  $2: NO SCREENSHOT"
@@ -50,8 +54,21 @@ classic|sport) ;;
 esac
 trap 'rm -f $R; echo "ttref: stopped, normal view"; exit 1' INT TERM HUP
 rm -f $R
-sleep 2 # the jar sees "no request" first, so a repeated request counts as new
-echo "== ttref $V $(date)" >> $O/ttref.log
+# the screenshot path first, on its own: a flat /tmp name, as sh tt.sh shot always used
+rm -f ${F}selftest.png
+echo "${F}selftest.png" > /tmp/tt-shot
+n=0
+while test $n -lt 20 && ! test -s ${F}selftest.png; do sleep 1; n=$((n + 1)); done
+if test -s ${F}selftest.png; then
+    echo "ttref: screenshot works ($n s)"
+else
+    echo "ttref: the head unit wrote no screenshot in 20 s. Its log says:"
+    grep "tt shot" /tmp/tt-rgd.log | tail -3
+    echo "Stopped. Send me this screen."
+    exit 1
+fi
+sleep 1 # the jar sees "no request" first, so a repeated request counts as new
+echo "== ttref $V" >> ${F}log.txt
 echo "ttref: $V view, don't touch the wheel buttons until it says done"
 for P in 0 2 3; do
     case $P in
@@ -76,6 +93,7 @@ if test "$V" = classic; then
 fi
 rm -f $R
 trap - INT TERM HUP
-M="ttref $V: done, $fail problem(s); $(ls $O/*.png 2>/dev/null | wc -l) pictures in $O so far"
+test -s $O/metrics.txt && cp $O/metrics.txt ${F}metrics.txt
+M="ttref $V: done, $fail problem(s); $(ls ${F}*.png 2>/dev/null | wc -l) pictures so far (/tmp/tt-ref-*)"
 echo "$M"
-echo "$M" >> $O/ttref.log
+echo "$M" >> ${F}log.txt

@@ -5,15 +5,14 @@
 # Telemetry view on, engine running, parked. While it runs, one at a time, about 5 s apart:
 # drive select, start-stop button, ESC/traction button, anything else that pops up on the cockpit.
 # Every 0.2 s it asks the display manager for the current screen state (dmdt gs) and logs it when
-# it changes (shown here and in /tmp/tt-ref/popup.txt); at the end all layer lists (dmdt gc).
+# it changes (shown here and in /tmp/tt-ref-popup.txt); at the end all layer lists (dmdt gc).
+# (2026-12-09: flat /tmp name and no date: the head unit's /tmp has no folders, the car no date.)
 # A dmdt call that does not answer within 2 s is killed (it hung the supervisor before); after
 # three of those the probe stops.
 export LD_LIBRARY_PATH=/eso/lib:/mnt/app/root/lib-target:/mnt/app/usr/lib:/mnt/app/armle/lib:/mnt/app/armle/lib/dll:/mnt/app/armle/usr/lib
 export IPL_CONFIG_DIR=/etc/eso/production
 D=/eso/bin/apps/dmdt
-O=/tmp/tt-ref
-mkdir -p $O
-L=$O/popup.txt
+L=/tmp/tt-ref-popup.txt
 G=/tmp/tt-popup-gs.$$
 SEC=${1:-120}
 # "sleep 0.2" must really sleep (as the supervisor checks); otherwise poll once a second
@@ -33,7 +32,7 @@ dm() {
     test $r -lt 128
 }
 
-echo "===== ttpopup $(date), $SEC s, every $NAP s" >> $L
+echo "===== ttpopup $SEC s, every $NAP s" >> $L
 echo "ttpopup: $SEC s. Now, one at a time, about 5 s apart: drive select, start-stop, ESC, ..."
 echo "  (each change of the screen state is printed with the time; note which button it was)"
 t0=$SECONDS
