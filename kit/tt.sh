@@ -472,11 +472,14 @@ autozoom)
 shot)
     # A screenshot of the cockpit as the head unit draws it (tt-zoom tele18): the head unit writes
     # the PNG itself, through the same call as its own key-combo screenshot. Copy it off with scp.
-    f=/tmp/tt-shot-$(date +%H%M%S 2>/dev/null || echo 0).png
-    echo "$f" > /tmp/tt-shot
+    # 2026-12-09: the stock call renames the file: it drops the letter before ".png" and adds
+    # _prOn/_prOff (NAMEx.png -> NAME_prOn.png). No date on the car: numbered names.
+    k=1; while test -e /tmp/tt-shot-$k.png; do k=$((k+1)); done
+    f=/tmp/tt-shot-$k.png; rm -f /tmp/tt-shot-${k}_pr*.png
+    echo "/tmp/tt-shot-${k}x.png" > /tmp/tt-shot
     say "Screenshot requested ($f); waiting..."
-    n=0; while test $n -lt 10 && ! test -s "$f"; do sleep 1; n=$((n+1)); done
-    if test -s "$f"; then say "Saved $f ($(ls -l "$f" | awk '{print $5}') bytes)."; else say 'No file yet: grep "tt shot" /tmp/tt-rgd.log'; fi
+    n=0; g=; while test $n -lt 15 && test -z "$g"; do sleep 1; n=$((n+1)); g=$(ls /tmp/tt-shot-${k}_pr*.png 2>/dev/null | head -1); done
+    if test -n "$g"; then sleep 2; mv "$g" "$f"; say "Saved $f ($(ls -l "$f" | awk '{print $5}') bytes)."; else say 'No file yet: grep "tt shot" /tmp/tt-rgd.log'; fi
     ;;
 backup)
     # tele57 (user 2026-12-06: "make sure we have one version backup"): one known-good jar on flash
