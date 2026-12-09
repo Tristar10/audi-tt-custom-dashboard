@@ -1103,3 +1103,34 @@ best), launch banners.
   each change and all layer lists at the end, while the user presses drive select, start-stop, ESC.
 Checked in the simulator (`--ref` in the scratch copy): the backgrounds keep frames, art, labels
 and empty bars only; 7 sheets with the current text styles.
+
+### ttcar and ttview step 1 (2026-12-09)
+
+- **Car shots, what went wrong first:** the head unit's `/tmp` has no folders (`mkdir` fails) and
+  there is no `date`. The stock screenshot call renames its file: it drops the letter before
+  `.png` and adds `_prOn`/`_prOff` (`/tmp/x-selftest.png` becomes `/tmp/x-selftes_prOn.png`).
+  `ttref.sh` (flat `/tmp/tt-ref-*` names, asks for `NAMEx.png`) and `sh tt.sh shot` (numbered
+  `/tmp/tt-shot-N.png`) follow that now.
+- **`ttcar.sh`** (one parked session, kit `ttcar1`): ttref Classic and Sport, then the display
+  manager (raw `dmdt`, `gs`/`gc`/`gd`, then 8 s of `gs` per pop-up button with a 3 s kill; on
+  2026-12-06 `gs` answered once and then hung), then a 20 s receive trace counted on the spot
+  (OpenHaldex frames with rpm per second = the rpm rate), then the jar log. Dry-run against a fake
+  jar and a fake `dmdt` that hangs every fifth call.
+- **`ttview.c`** (PC check `-DPCTEST`): draws a page from the static reference frame plus the
+  changing slots, in the jar's order: boxes, quads (8 x 8 samples), texts from the glyph sheets
+  placed with `metrics.txt` widths (light and dark numbers from the same sheets), the jar's icons
+  tinted, the strip pictures (TTS4). A fixed slot that comes after a changing one (number shadows,
+  the bars' dark band, the boost bar's highlight) is drawn again on the pixels the changing slots
+  touched. **`ViewPack`** (`gauges/tools/sim`) makes the TTV1 pack from the sheet shots and
+  `metrics.txt` (glyph alpha = how far the white ink moved each pixel from what is under it), the
+  icons, and does the PC conversions and diffs. The jar already leaves the theme out of sheet
+  frames, so the car's sheets are white on black.
+- **Classic live, data set 1, simulator:** 91 changing slots drawn, 72 fixed ones again on top;
+  against the jar's own frame 1392 pixels differ by more than 24 levels (of ~440 000 visible), all
+  on the edges of the two turned texts (AUTOCROSS, 40 %): C turns the upright glyphs, the jar draws
+  them turned. On the PC the glyph widths come from the simulator's fonts (`pcmetrics`); on the car
+  from `metrics.txt`. The simulator's outline clip cut a sheet cell at x 60 (render sheets with
+  `-Dtt.noclip=true`); the car's HMI shot has no clip.
+- **Not done yet:** the car's own sheets and frames (ttcar), the other data sets and pages (the
+  changing-slot mask is per slot list: at run time the jar has to mark them), the display side
+  (ttovl's window code) and the jar sending the slot list.
