@@ -1163,4 +1163,29 @@ and empty bars only; 7 sheets with the current text styles.
   launch banners in d5/d6; 777 600 pixels each), pixels more than 24 levels off: Classic live
   d1 3386 -> 296, Classic 296-455; Sport live and power 0-30, Sport Haldex 101-115. Left over:
   edges of the turned texts (AUTOCROSS, 40 %), Haldex tyre outlines, warning-icon edges. The theme
-  was on for all of them. Still open: the display side and the jar sending the slot list.
+  was on for all of them.
+
+### ttvlive + tele60: the whole view native (built 2026-12-16, not on the car yet)
+
+- **`ttvlive.c`** includes `ttview.c` for the pack, art and text rules and draws with GLES2 on
+  displayable 61 (1440 x 542, opaque black background while showing, clear when the view is off).
+  One shader; the car's second alpha is a per-vertex switch (pictures yes, texts no). Glyphs and
+  icons share a 1024 x 1024 texture; shape masks use the jar's edge formula and are cached in a
+  second one. A frame is drawn only when its content is new: 60-200 slots in 4-19 draw calls.
+- **`TeleNat`** (tele60) sends the jar's finished slot list to 127.0.0.1:49172: `TTF1`, seq, part,
+  parts, length, payload (format in the head of `ttvlive.c`), 1.3-5 KB a frame, unchanged frames
+  again every 500 ms. `/tmp/tt-ovl-view` (made and touched by ttvlive, holds under / over / hold)
+  turns it on; gone or 4 s old = the jar draws itself again.
+- **While it runs:** ticks every 16 ms (33 ms at rest) and at once on a new rpm; no flash lead; the
+  jar's own nodes are hidden once `Layers` has set contexts 10 = "16 61" and 89 = "20 16 61". To
+  apply them with the map view on screen it goes through list 905 and back (`sc 0 905`, `sb 0`);
+  `hold` stays in 905. With the OpenHaldex menu open the jar draws its own whole view on top.
+  Layer calls to `dmdt` are now killed after 4 s (it hung once on the car).
+- **`ttview.sh [SECONDS] [under|over|hold]`** starts it; log `/tmp/ttvlive.log` (draw and swap
+  times, rpm arrival to shown), `tele nat` / `layers` lines in `/tmp/tt-rgd.log`. After 8 s it asks
+  for the head unit's picture of the HMI layer alone (`/tmp/tt-view-hmi-*`).
+- **PC checks:** all 20 car frames encoded by `TeleNat`, drawn by ttvlive on Mesa and compared with
+  the car's shots: Classic 305-369 pixels off by more than 24 levels, Sport 0-30, nothing missing
+  from the pack. A 600-tick sweep sent over UDP, also with datagrams left out and junk added, ends
+  in the same picture as the last frame alone. The layer logic was run against a fake `dmdt`.
+- **Only the car can show:** frame rate, whether `sb 0` takes the new list, pop-ups on top.

@@ -263,14 +263,20 @@ public final class TeleView implements Runnable {
             // the flash runs; 20 frames/s otherwise. One job in flight at a time.
             // tele49: ticks paced start to start (tickMs, or auto 33/50 ms); a job still in flight is
             // waited for in 2 ms steps (up to the 2 s loss limit below), not a whole extra tick
-            long period = tickMs > 0 ? tickMs : fastTick ? 33L : 50L;
-            sleep(Math.max(1L, nextTick - System.currentTimeMillis()));
+            // tele60: the native view waits for no HMI job: up to 60 frames/s, and at once on a new rpm
+            boolean nat = TeleNat.shows();
+            long period = nat ? (fastTick ? 16L : 33L) : tickMs > 0 ? tickMs : fastTick ? 33L : 50L;
+            if (nat) {
+                TeleNat.pause(nextTick - System.currentTimeMillis());
+            } else {
+                sleep(Math.max(1L, nextTick - System.currentTimeMillis()));
+            }
             while (pending && System.currentTimeMillis() - postedAt < 2000L) {
                 sleep(2L);
             }
             long now = System.currentTimeMillis();
             nextTick = now + period;
-            if (flashNow) {
+            if (flashNow && !nat) {
                 long lead = qEma + bEma + 2L;
                 lead = lead > 60L ? 60L : lead;
                 long t = (now + lead + 25L) / 50L * 50L;
@@ -351,6 +357,7 @@ public final class TeleView implements Runnable {
                     }
                 }
                 TeleFrame f;
+                boolean sent = false; // tele60: this tick's layout went to ttvlive
                 if (show) {
                     for (int i = 0; i < TeleLayout.CHANNELS; i++) {
                         layout.has[i] = false;
@@ -447,10 +454,22 @@ public final class TeleView implements Runnable {
                         lastTickRpm = rpmNow;
                         // tele58: ttovl's heartbeat (view on, link, demo sweep, shift point)
                         TeleOvl.tick(true, layout.link, demo && TeleLink.demoSweep, !demo, layout.shiftRpm, rpmNow);
+                        long rxAt = demo ? 0L : TeleLink.rxAt(TeleLayout.CH_RPM);
+                        // tele60: ttvlive draws the view; with the OpenHaldex menu open this view is
+                        // drawn as before, on top of it (over the HMI layer ttvlive blanks instead)
+                        if (TeleNat.running() && !(UI.isOpen() && TeleNat.over())) {
+                            TeleNat.frame(layout, view, theme, fontPct, rxAt, now);
+                            sent = true;
+                        }
+                        if (TeleNat.shows() && !UI.isOpen()) {
+                            f = TeleFrame.hidden();
+                            needMore = false;
+                        } else {
                         f = TeleFrame.of(layout, fkey);
-                        f.rxAt = demo ? 0L : TeleLink.rxAt(TeleLayout.CH_RPM);
+                        f.rxAt = rxAt;
                         f.theme = theme;
                         prepareArt(f);
+                        }
                         }
                     }
                 } else {
@@ -459,8 +478,11 @@ public final class TeleView implements Runnable {
                     fastTick = false;
                     flashNow = false;
                 }
+                if (!sent) {
+                    TeleNat.off(now);
+                }
                 if (f.sameAs(last) && !needMore) {
-                    if (show && probeMode < 0 && !TeleRef.on) {
+                    if (show && f.show && probeMode < 0 && !TeleRef.on) {
                         prewarm(now);
                         if (warmRev(now, layout, last)) {
                             continue; // a warm job is in flight
@@ -1718,6 +1740,7 @@ public final class TeleView implements Runnable {
         boolean ovl = om > 0 && oa > -4000L && oa < 4000L;
         TeleOvl.on = ovl;
         TeleRef.poll(); // tele59
+        TeleNat.poll(); // tele60
         if (ovl != ovlStrip) {
             ovlStrip = ovl;
             RgdBus.note(ovl ? "tele ovl: ttovl draws the lit strip, edge and dark numbers; this view leaves them out, no shadows, no HMI rest pause"

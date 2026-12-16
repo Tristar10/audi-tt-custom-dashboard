@@ -38,6 +38,7 @@ enum { BOX = 0, TEXT = 1, QUAD = 2, ICON = 3, STRIP = 4, IMAGE = 5 };
 typedef struct {
     int code, adv, ox, oy, w, h;
     unsigned char *a;
+    int tx, ty; /* ttvlive: place in its texture */
 } Glyph;
 
 typedef struct {
@@ -47,7 +48,7 @@ typedef struct {
 
 typedef struct { int style, a, b, d; } Kern;
 typedef struct { int style, width, len; unsigned short *c; } Str;
-typedef struct { int id, w, h; unsigned char *px; } Icon;
+typedef struct { int id, w, h; unsigned char *px; int tx, ty; } Icon;
 
 static Style *styles;
 static int nstyles;
@@ -206,6 +207,12 @@ static unsigned char *loadrgba(const char *dir, const char *name, int w, int h) 
 static int loadart(const char *dir) {
     unsigned char *lit, *red, *track;
     int i, got = 0;
+    if (!sw) { /* no TTS4 file: TeleStrip's box */
+        sx0 = 12;
+        sy0 = 116;
+        sw = 1416;
+        sh = 176;
+    }
     for (i = 0; i < NART; i++) {
         art[i] = loadrgba(dir, ART[i].name, ART[i].w, ART[i].h);
         got += art[i] != NULL;

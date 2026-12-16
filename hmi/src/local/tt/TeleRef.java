@@ -660,7 +660,7 @@ final class TeleRef {
         }
     }
 
-    private static String readLine(File f) {
+    static String readLine(File f) {
         if (!f.exists()) {
             return null;
         }

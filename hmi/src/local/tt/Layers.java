@@ -45,6 +45,9 @@ public final class Layers implements Runnable {
     /** False until the first apply: the lists may be left over from an earlier HMI run. */
     private static boolean known;
     private static long lastFresh;
+    /** tele60: the native telemetry view's lists in place (TeleNat.OFF, UNDER, OVER, HOLD). */
+    private static int nat;
+    private static long natLeft;
     private static long retryAt;
     private static int fails;
 
@@ -94,7 +97,7 @@ public final class Layers implements Runnable {
                     ZoomGate.tick();
                 }
                 // every 2 s, or at once after the iPhone went
-                if (n++ % 10 == 0 || (goneAt > 0 && on && System.currentTimeMillis() - goneAt < 1000L)) {
+                if (n++ % 10 == 0 || TeleNat.wanted() != nat || (goneAt > 0 && on && System.currentTimeMillis() - goneAt < 1000L)) {
                     tick();
                 }
             } catch (Throwable t) {
@@ -141,23 +144,50 @@ public final class Layers implements Runnable {
             // Short gaps (view change, renderer restart) keep the CarPlay lists.
             want = on && lastFresh > 0 && now - lastFresh < 10000L;
         }
-        if (known && want == on) {
+        int natWant = TeleNat.wanted();
+        if (natWant == TeleNat.OFF && nat != TeleNat.OFF && TeleView.isOn()) {
+            // tele60: ttvlive is going: the jar's own view comes up over its last picture first
+            if (natLeft == 0) {
+                natLeft = now;
+            }
+            if (now - natLeft < 1500L) {
+                natWant = nat;
+            }
+        } else {
+            natLeft = 0;
+        }
+        if (known && want == on && natWant == nat) {
             return;
         }
         if (now < retryAt) {
             return;
         }
-        boolean ok = want
-            ? dc("10", "16 60") && dc("89", "20 16 60")
-            : dc("10", "16 19") && dc("89", "20 16 19");
+        // tele60: the native view (61) takes the map's place in both lists; no map layer to compose
+        String rest = natWant == TeleNat.OVER ? "61 16" : natWant != TeleNat.OFF ? "16 61" : want ? "16 60" : "16 19";
+        boolean ok = dc("10", rest) && dc("89", "20 ".concat(rest));
+        if (ok && natWant != nat) {
+            ok = enter(natWant, rest);
+        }
         if (!ok) {
             fails++;
+            known = false; // tele60: some lists may have changed: set them all again, whatever is wanted then
             retryAt = now + (fails < 5 ? 10000L : 60000L);
             RgdBus.note(new StringBuffer("layers: dmdt failed (").append(fails).append(")").toString());
             return;
         }
         fails = 0;
+        boolean phone = !known || want != on;
         known = true;
+        if (natWant != nat) {
+            nat = natWant;
+            natLeft = 0;
+            TeleNat.placed(natWant);
+            RgdBus.note(new StringBuffer("layers: ").append(natWant == TeleNat.OFF ? "native view off" : "native view on")
+                .append(" (10 = ").append(rest).append(", 89 = 20 ").append(rest).append(")").toString());
+        }
+        if (!phone) {
+            return;
+        }
         on = want;
         RgdBus.note(want ? "layers: carplay lists (10 = 16 60, 89 = 20 16 60)"
             : "layers: stock lists (10 = 16 19, 89 = 20 16 19)");
@@ -169,6 +199,33 @@ public final class Layers implements Runnable {
             de.audi.tghu.navi.app.cluster.TtRgi.viewChanged();
         } catch (Throwable ignored) {
         }
+    }
+
+    /**
+     * tele60: a changed list counts from the next switch into its context, so with a map view on
+     * screen go through our own list 905 (the same layers) and back to the HMI's.
+     */
+    private static boolean enter(int natWant, String rest) {
+        if (!TtPanel.mapShowing() && natWant != TeleNat.OFF) {
+            return true; // the HMI's next switch to the map uses it
+        }
+        if (natWant == TeleNat.OFF && nat == TeleNat.HOLD) {
+            return dmdt(new String[] {DMDT, "sb", "0"});
+        }
+        if (!TtPanel.mapShowing()) {
+            return true;
+        }
+        if (!dc("905", rest) || !dmdt(new String[] {DMDT, "sc", "0", "905"})) {
+            return false;
+        }
+        if (natWant == TeleNat.HOLD) {
+            return true;
+        }
+        try {
+            Thread.sleep(250L);
+        } catch (InterruptedException ignored) {
+        }
+        return dmdt(new String[] {DMDT, "sb", "0"});
     }
 
     /** v41: tell supervisor v5 whether a map view shows. */
@@ -233,13 +290,32 @@ public final class Layers implements Runnable {
             }
             String[] args = new String[n];
             System.arraycopy(cmd, 0, args, 0, n);
-            Process p = Runtime.getRuntime().exec(args, ENV);
-            drain(p.getInputStream());
-            drain(p.getErrorStream());
-            int r = p.waitFor();
-            return r == 0;
+            return dmdt(args);
         } catch (Throwable t) {
             RgdBus.note(new StringBuffer("layers: dc ").append(id).append(' ').append(String.valueOf(t)).toString());
+            return false;
+        }
+    }
+
+    /** Runs dmdt; true when it exited 0. tele60: killed after 4 s (it hung once on the car). */
+    private static boolean dmdt(String[] args) {
+        try {
+            Process p = Runtime.getRuntime().exec(args, ENV);
+            for (int i = 0; i < 200; i++) {
+                try {
+                    int r = p.exitValue();
+                    drain(p.getInputStream());
+                    drain(p.getErrorStream());
+                    return r == 0;
+                } catch (IllegalThreadStateException running) {
+                    Thread.sleep(20L);
+                }
+            }
+            p.destroy();
+            RgdBus.note(new StringBuffer("layers: dmdt ").append(args[1]).append(" hung, killed").toString());
+            return false;
+        } catch (Throwable t) {
+            RgdBus.note(new StringBuffer("layers: dmdt ").append(args[1]).append(' ').append(String.valueOf(t)).toString());
             return false;
         }
     }

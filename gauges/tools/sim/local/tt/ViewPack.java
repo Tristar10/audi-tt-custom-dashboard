@@ -315,6 +315,13 @@ public class ViewPack {
                 }
             }
         }
+        // every gear at the three sizes the layout uses, and the symbols the frames did not show
+        for (int gh : new int[] {156, 104, 34}) {
+            for (int i = 0; i < TeleIcons.GLYPH_CHARS.length(); i++) {
+                icons.add((TeleIcons.GLYPH + i) + " " + Math.round(gh * TeleIcons.GLYPH_ASPECT) + " " + gh);
+            }
+        }
+        icons.add(TeleIcons.WIFI + " 20 20");
         d.writeInt(icons.size());
         for (String ic : icons) {
             String[] t = ic.split(" ");
