@@ -8,21 +8,26 @@
  * the car's glyph sheets and widths (TTV1 pack), the jar's art files, its edge formula, the car's
  * double alpha for everything but texts.
  *
- *   ttvlive [-d ID] [-W W] [-H H] [-t SEC] [-l LOG] [-p PACK] [-a ARTDIR] [-u PORT] [-F FILE] [-M under|over|hold]
+ *   ttvlive [-d ID] [-W W] [-H H] [-l LOG] [-p PACK] [-a ARTDIR] [-u PORT] [-F FILE] [-G FILE]
  *     -d  displayable id, default 61
  *     -W -H  window size, default 1440 x 542 (the HMI layer's size)
- *     -t  stop after SEC seconds, default 120, 0 = until Ctrl-C
  *     -p  glyph and icon pack, default /mnt/app/root/tt/view/car.ttv
  *     -a  the jar's art folder, default /mnt/app/root/tt
  *     -u  UDP port, default 49172
- *     -F  switch file for the jar (/tmp/tt-ovl-view): made once the window is up, holds the -M word,
- *         touched every second, removed at the end; the jar takes the view back when it is gone or 4 s old
- *     -M  under (default): the HMI's layer stays on top, so its pop-ups show; over: 61 on top;
- *         hold: under, but the display manager is kept in our own list 905 (if a switch back to the
- *         HMI's list does not take the new layers)
+ *     -G  the order, default /tmp/tt-view-go, written by ttview.sh: "SECONDS MODE ANYTHING". While it is
+ *         there the view is on (SECONDS 0 = no limit; ttvlive removes it when they are over).
+ *         MODE under: the HMI's layer stays on top, so its pop-ups show; over: 61 on top; hold: under,
+ *         but the display manager is kept in our own list 905
+ *     -F  switch file for the jar, default /tmp/tt-ovl-view: holds MODE while the view is on, touched
+ *         every second; the jar takes the view back when it is gone or 4 s old
  *
- * A frame is drawn only when its content is new. At the end the window stays up 3 s while the jar
- * draws its own view again.
+ * It starts once and stays until the MMI restarts. Its window is never closed: up to tele61 it was,
+ * 3 s after the stop, while the jar needs 3.3 to 4.4 s to take 61 out of the display manager's lists.
+ * Closing (or killing) it in between left ttvlive hanging and took the whole MMI down (2026-12-16).
+ * So never kill it either. Signals are blocked, so that Ctrl-C or a closed ssh window cannot cut into
+ * a call of the graphics driver. While off it draws nothing.
+ *
+ * A frame is drawn only when its content is new.
  *
  * Feed: datagrams "TTF1", seq (u32), part (u8), parts (u8), length (u16), then that part of the
  * payload, big-endian. parts 0 = the view is off (blank). Payload: wall ms of the rpm's arrival (u32,
@@ -1041,21 +1046,11 @@ int main(int argc, char **argv) {
 
 static int (*display_init)(int *, int *);
 static int (*display_create_window)(EGLDisplay, EGLConfig, int, int, int, NativeWindowType *, void **);
-static int (*display_destroy_window)(void *);
 static int (*display_deinit)(void);
 static EGLSurface (*eglCreateWindowSurface)(EGLDisplay, EGLConfig, NativeWindowType, const EGLint *);
 static EGLBoolean (*eglSwapBuffers)(EGLDisplay, EGLSurface);
 static EGLBoolean (*eglSwapInterval)(EGLDisplay, EGLint);
-static EGLBoolean (*eglDestroySurface)(EGLDisplay, EGLSurface);
-static EGLBoolean (*eglDestroyContext)(EGLDisplay, EGLContext);
 static EGLBoolean (*eglTerminate)(EGLDisplay);
-
-static volatile sig_atomic_t stop;
-
-static void on_signal(int s) {
-    (void) s;
-    stop = 1;
-}
 
 static int cmp_i(const void *a, const void *b) {
     return *(const int *) a - *(const int *) b;
@@ -1083,9 +1078,41 @@ static void put_flag(const char *flag, const char *mode) {
     }
 }
 
+/* The order file: 1 = there and whole (line, its seconds and mode), 0 = gone, -1 = half written, look again. */
+static int read_order(const char *name, char *line, int size, int *secs, char *mode) {
+    FILE *f = fopen(name, "r");
+    int ok;
+    if (!f) {
+        return 0;
+    }
+    ok = fgets(line, size, f) != NULL && strchr(line, '\n') && sscanf(line, "%d %7s", secs, mode) == 2
+        && (!strcmp(mode, "under") || !strcmp(mode, "over") || !strcmp(mode, "hold"));
+    fclose(f);
+    return ok ? 1 : -1;
+}
+
+/* Keeps ssh's Ctrl-C and hang-ups away from us, and from the threads the display libraries start. */
+static void detach(void) {
+    sigset_t s;
+    sigemptyset(&s);
+    sigaddset(&s, SIGINT);
+    sigaddset(&s, SIGTERM);
+    sigaddset(&s, SIGHUP);
+    sigaddset(&s, SIGQUIT);
+    sigaddset(&s, SIGTSTP);
+    sigaddset(&s, SIGTTOU);
+    sigprocmask(SIG_BLOCK, &s, NULL);
+    signal(SIGPIPE, SIG_IGN);
+    setsid();
+}
+
+#define LOGMAX 1000000L
+
 int main(int argc, char **argv) {
-    int did = 61, secs = 120, port = 49172, i, dw = 0, dh = 0;
-    const char *logname = "/tmp/ttvlive.log", *pack = "/mnt/app/root/tt/view/car.ttv", *flag = NULL, *mode = "under";
+    int did = 61, secs = 0, port = 49172, i, dw = 0, dh = 0, active = 0, fresh;
+    const char *logname = "/tmp/ttvlive.log", *pack = "/mnt/app/root/tt/view/car.ttv";
+    const char *flag = "/tmp/tt-ovl-view", *go = "/tmp/tt-view-go";
+    char order[64] = "", line[64], mode[8] = "under", want[8];
     EGLint cfg_a[] = {EGL_RED_SIZE, 8, EGL_GREEN_SIZE, 8, EGL_BLUE_SIZE, 8, EGL_ALPHA_SIZE, 8, EGL_DEPTH_SIZE, 0,
                       EGL_SAMPLE_BUFFERS, 0, EGL_SAMPLES, 0, EGL_RENDERABLE_TYPE, EGL_OPENGL_ES2_BIT, EGL_NONE};
     EGLint ctx_attr[] = {EGL_CONTEXT_CLIENT_VERSION, 2, EGL_NONE};
@@ -1096,33 +1123,29 @@ int main(int argc, char **argv) {
     EGLContext ctx;
     NativeWindowType native = NULL;
     void *kdwin = NULL;
-    long long start, last = 0, report, flag_at, leave = 0;
+    long long start, last = 0, report = 0, flag_at = 0, look = 0, leave = 0;
     int ni = 0, nd = 0, na = 0, drawn = 0, total = 0, prev = 0, blank = 1, count = 0, seen = 0;
     for (i = 1; i + 1 < argc; i += 2) {
         const char *o = argv[i], *v = argv[i + 1];
         if (!strcmp(o, "-d")) did = atoi(v);
         else if (!strcmp(o, "-W")) win_w = atoi(v);
         else if (!strcmp(o, "-H")) win_h = atoi(v);
-        else if (!strcmp(o, "-t")) secs = atoi(v);
         else if (!strcmp(o, "-l")) logname = v;
         else if (!strcmp(o, "-p")) pack = v;
         else if (!strcmp(o, "-a")) artdir = v;
         else if (!strcmp(o, "-u")) port = atoi(v);
         else if (!strcmp(o, "-F")) flag = v;
-        else if (!strcmp(o, "-M")) mode = v;
+        else if (!strcmp(o, "-G")) go = v;
         else break;
     }
-    if (i < argc || (strcmp(mode, "under") && strcmp(mode, "over") && strcmp(mode, "hold"))) {
-        fprintf(stderr, "usage: ttvlive [-d ID] [-W W] [-H H] [-t SEC] [-l LOG] [-p PACK] [-a ARTDIR] [-u PORT] [-F FILE] "
-                        "[-M under|over|hold]\n");
+    if (i < argc) {
+        fprintf(stderr, "usage: ttvlive [-d ID] [-W W] [-H H] [-l LOG] [-p PACK] [-a ARTDIR] [-u PORT] [-F FILE] [-G FILE]\n");
         return 2;
     }
     if (strcmp(logname, "-")) {
         logfp = fopen(logname, "a");
     }
-    signal(SIGINT, on_signal);
-    signal(SIGTERM, on_signal);
-    signal(SIGHUP, on_signal);
+    detach();
     if (loadpack(pack) != 0) {
         say("ttvlive: %s missing or not a TTV1 pack\n", pack);
         return 1;
@@ -1136,13 +1159,10 @@ int main(int argc, char **argv) {
         void *ldi = open_lib("libdisplayinit.so"), *legl = open_lib("libEGL.so"), *lgl = open_lib("libGLESv2.so");
         SYM(ldi, display_init);
         SYM(ldi, display_create_window);
-        SYM(ldi, display_destroy_window);
         SYM(ldi, display_deinit);
         load_gl(legl, lgl);
         SYM(legl, eglCreateWindowSurface);
         SYM(legl, eglSwapBuffers);
-        SYM(legl, eglDestroySurface);
-        SYM(legl, eglDestroyContext);
         SYM(legl, eglTerminate);
         *(void **) &eglSwapInterval = dlsym(legl, "eglSwapInterval");
     }
@@ -1150,7 +1170,7 @@ int main(int argc, char **argv) {
         say("ttvlive: display_init failed\n");
         return 1;
     }
-    say("ttvlive: display %d x %d, window id %d, %d x %d, mode %s\n", dw, dh, did, win_w, win_h, mode);
+    say("ttvlive: display %d x %d, window id %d, %d x %d\n", dw, dh, did, win_w, win_h);
     dpy = eglGetDisplay(NULL);
     if (!dpy || !eglInitialize(dpy, NULL, NULL)) {
         say("ttvlive: EGL init failed\n");
@@ -1173,13 +1193,7 @@ int main(int argc, char **argv) {
     ctx = surf ? eglCreateContext(dpy, cfg, NULL, ctx_attr) : NULL;
     if (!surf || !ctx || !eglMakeCurrent(dpy, surf, surf, ctx)) {
         say("ttvlive: surface/context failed (error 0x%x)\n", eglGetError());
-        if (surf) {
-            eglDestroySurface(dpy, surf);
-        }
-        display_destroy_window(kdwin);
-        eglTerminate(dpy);
-        display_deinit();
-        return 1;
+        return 1; /* in no layer list yet */
     }
     if (eglSwapInterval) {
         eglSwapInterval(dpy, 1);
@@ -1187,33 +1201,60 @@ int main(int argc, char **argv) {
     start = mono_us();
     gl_setup();
     if (make_textures() != 0) {
-        say("ttvlive: the glyph texture is full\n");
-        stop = 1;
+        say("ttvlive: the glyph texture is full, some signs will be missing\n");
     }
     draw_blank();
     eglSwapBuffers(dpy, surf);
-    say("ttvlive: ready in %.0f ms, listening on 127.0.0.1:%d, %s\n", (mono_us() - start) / 1000.0, port,
-        secs > 0 ? "stops by itself" : "until Ctrl-C");
-    if (flag && !stop) {
-        put_flag(flag, mode);
-    }
-    start = mono_us();
-    flag_at = start + 1000000LL;
-    report = start + 5000000LL;
+    say("ttvlive: ready in %.0f ms, listening on 127.0.0.1:%d, stays until the MMI restarts\n",
+        (mono_us() - start) / 1000.0, port);
     for (;;) {
         long long now = mono_us();
         int news;
-        if (!leave && (stop || (secs > 0 && now - start >= secs * 1000000LL))) {
-            say("ttvlive: stopping, the jar takes the view back\n");
-            if (flag) {
+        if (now >= look) {
+            int got = read_order(go, line, sizeof line, &i, want);
+            look = now + 200000LL;
+            if (got > 0 && strcmp(line, order)) {
+                strcpy(order, line);
+                secs = i;
+                fresh = !active || strcmp(mode, want);
+                strcpy(mode, want);
+                if (!active) {
+                    hidden = 1; /* so the first frame is drawn even if it equals the last one shown */
+                    blank = 0;
+                }
+                active = 1;
+                leave = 0;
+                start = now;
+                report = now + 5000000LL;
+                ni = nd = na = drawn = 0;
+                seen = feed_n;
+                if (fresh) {
+                    put_flag(flag, mode);
+                    flag_at = now + 1000000LL;
+                }
+                say("ttvlive: view on, %d s, %s\n", secs, mode);
+            } else if (active && (got == 0 || (secs > 0 && now - start >= secs * 1000000LL))) {
+                say("ttvlive: stopping, the jar takes the view back\n");
+                if (got) {
+                    unlink(go);
+                }
                 unlink(flag);
+                order[0] = 0;
+                active = 0;
+                leave = now + 3000000LL;
             }
-            leave = now + 3000000LL;
         }
         if (leave && now >= leave) {
-            break;
+            leave = 0;
+            say("ttvlive: off after %d drawn frames, its window stays\n", total);
+            total = 0;
         }
-        if (flag && !leave && now >= flag_at) {
+        if (!active && !leave) {
+            feed_poll(); /* nothing is drawn, the last picture stays in the window */
+            usleep(200000);
+            continue;
+        }
+        if (active && now >= flag_at) {
             utime(flag, NULL);
             flag_at = now + 1000000LL;
         }
@@ -1260,6 +1301,10 @@ int main(int argc, char **argv) {
             total++;
         }
         now = mono_us();
+        if (now >= report && logfp && ftell(logfp) > LOGMAX) { /* /tmp is memory */
+            ni = nd = na = drawn = 0;
+            report = now + 5000000LL;
+        }
         if (now >= report) {
             int d5 = p50(drw, nd), s5 = p50(swp, nd), i5 = p50(iv, ni), a5 = p50(age, na);
             say("ttvlive %lld s: %s, %d frames in, %d drawn in 5 s, draw p50 %.1f max %.1f ms, swap p50 %.1f max %.1f ms, "
@@ -1274,19 +1319,5 @@ int main(int argc, char **argv) {
             report = now + 5000000LL;
         }
     }
-    say("ttvlive: stopped after %d drawn frames\n", total);
-    draw_blank();
-    eglSwapBuffers(dpy, surf);
-    eglMakeCurrent(dpy, NULL, NULL, NULL);
-    eglDestroyContext(dpy, ctx);
-    eglDestroySurface(dpy, surf);
-    display_destroy_window(kdwin);
-    eglTerminate(dpy);
-    display_deinit();
-    close(feed_fd);
-    if (logfp) {
-        fclose(logfp);
-    }
-    return 0;
 }
 #endif

@@ -1211,7 +1211,7 @@ and empty bars only; 7 sheets with the current text styles.
   session: its test firmware steps through Bluetooth states by itself while the script records 30 s
   traces back to back, cut by the frames' seq numbers afterwards. PC-tested, not run in the car.
 
-### tele61 (2026-12-16, not on the car yet)
+### tele61 (2026-12-16, on the car; the unplug test is still open)
 
 - The stock parts are hidden while ttvlive shows on the map: main nodes of EALManager's screens,
   option-drawer-closed and selection-drawer-closed layers, and our turn panel's viewport node.
@@ -1224,3 +1224,27 @@ and empty bars only; 7 sheets with the current text styles.
 - Tick 16 ms while anything changed in the last 0.5 s. Catch-up (`/tmp/tt-tele-catch`) stays off by
   default; the kit has the user compare it.
 - `ttwatch.sh` prints the system log and our logs as they grow, for recording on the laptop.
+
+### ttview3: ttvlive keeps its window (2026-12-16, PC-tested, not on the car yet)
+
+- **On the car:** after `ttview.sh 180` ended, the MMI showed as turned off while ssh stayed up. In
+  other runs ttvlive printed "stopped" but stayed in memory, kept port 49172 and ignored `kill`.
+- **Cause, very likely:** up to tele61 ttvlive destroyed window 61 a fixed 3 s after removing its
+  switch file. The jar notices within 1 s and puts the layer lists back 3.3-3.4 s later (two stops in
+  the tele60 log), so the window always went while the display manager still listed it. Not proven:
+  there is no system log of a crash.
+- **Now:** ttvlive starts once, blocks signals and stays until the MMI restarts; the window is never
+  destroyed. `ttview.sh` only writes the order `/tmp/tt-view-go` ("SECONDS MODE PID") and removes it;
+  `ttview.sh off` works from any ssh window. No `kill`, no `kill -9`. Off = no drawing, five short
+  looks a second. Jar unchanged (tele61).
+- **PC check:** run with stub display libraries and a fake jar with the car's timing, under mksh and
+  dash: time limit, Ctrl-C, closed ssh, killed script, second start, ten fast on/offs, plain kill.
+  One process, window opened once and never closed, nothing drawn while off. All 20 test pictures
+  are the same as tele60's.
+- **Only the car can show:** that the crash is gone, and that sleep and wake are normal with the idle
+  process there. The unplug crash while driving may be a different problem.
+- `ttovl.sh` closes its window the same unsafe way (before `sb 0`): do not use it any more.
+- **Frame rate with CarPlay on:** in the driving log (tele60) 135-177 frames came in per 5 s, only
+  81-110 were drawn, each swap waited 24-52 ms; without that load 0-1 ms and every frame drawn. The
+  processor was about 70 % idle, so the wait is on the display side. Whether tele61's hidden CarPlay
+  picture helps is not tested.

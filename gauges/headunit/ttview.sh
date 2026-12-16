@@ -1,52 +1,81 @@
 #!/bin/sh
-# ttview.sh (tele60): the whole telemetry view drawn by ttvlive on layer 61, under the HMI layer.
+# ttview.sh (ttview3): the whole telemetry view drawn by ttvlive on layer 61, under the HMI layer.
 #   sh /mnt/app/root/tt/view/ttview.sh [SECONDS] [under|over|hold]     default 120 s, 0 = until Ctrl-C
-# Needs ttvlive and car.ttv next to this script and the tele60 jar. The telemetry view has to be on.
+#   sh /mnt/app/root/tt/view/ttview.sh off                             view off from another ssh window
+# Needs ttvlive and car.ttv next to this script and the tele61 jar. The telemetry view has to be on.
 #   under  (default) the HMI's own pop-ups stay on top
 #   over   ttvlive on top of the HMI layer (as the rev strip overlay ran)
 #   hold   as under, but stays in our own layer list; only if "under" shows the stock map instead
-# ttvlive makes /tmp/tt-ovl-view once its window is up. The jar then sends it every layout, puts 61
-# in the cockpit's map lists in place of the map and hides its own view. At the end (or Ctrl-C, or if
-# ttvlive dies) the jar draws the view itself again and puts the lists back, within about 5 s.
+# The first call after an MMI start starts ttvlive, which then stays until the MMI restarts. This
+# script only writes and removes its order, /tmp/tt-view-go. NEVER kill ttvlive: closing its window
+# while the display manager still has it is what took the MMI down (tele60, tele61).
+# At the end (or Ctrl-C) the jar draws the view itself again and puts the layer lists back, in about 5 s.
 export LD_LIBRARY_PATH=/eso/lib:/mnt/app/root/lib-target:/mnt/app/usr/lib:/mnt/app/armle/lib:/mnt/app/armle/lib/dll:/mnt/app/armle/usr/lib
 export IPL_CONFIG_DIR=/etc/eso/production
+T=${TTVIEW_TMP:-/tmp}
 H=$(dirname "$0")
 B=$H/ttvlive
-FLAG=/tmp/tt-ovl-view
+GO=$T/tt-view-go
+FLAG=$T/tt-ovl-view
+LOG=$T/ttvlive.log
 SEC=${1:-120}
 MODE=${2:-under}
-case "$MODE" in under|over|hold) ;; *) echo "ttview.sh [SECONDS] [under|over|hold]"; exit 2;; esac
-if test -f /tmp/tt-ovl-strip; then echo "ttview.sh: the rev strip overlay runs (ttovl.sh), stop it first"; exit 1; fi
+if test "$SEC" = off; then rm -f $GO; echo "ttview.sh: off, the jar takes the view back within about 5 s"; exit 0; fi
+case "$SEC" in *[!0-9]*) echo "ttview.sh [SECONDS|off] [under|over|hold]"; exit 2;; esac
+case "$MODE" in under|over|hold) ;; *) echo "ttview.sh [SECONDS|off] [under|over|hold]"; exit 2;; esac
+if test -f $T/tt-ovl-strip; then echo "ttview.sh: the rev strip overlay runs (ttovl.sh), stop it first"; exit 1; fi
 test -f "$H/car.ttv" || { echo "ttview.sh: no $H/car.ttv"; exit 1; }
-# /mnt/app is read-only, so a missing exec bit cannot be set there: run a copy from /tmp instead.
-if ! test -x "$B"; then
-    cp "$B" /tmp/ttvlive && chmod +x /tmp/ttvlive && B=/tmp/ttvlive || { echo "ttview.sh: cannot run $H/ttvlive"; exit 1; }
-    echo "ttview.sh: running /tmp/ttvlive (the flash copy is not executable)"
+if pidin ar 2>/dev/null | grep '[t]tvlive -t' > /dev/null; then
+    echo "ttview.sh: an OLD ttvlive (tele60/61) still hangs in memory. Not touching it: restart the MMI first."
+    exit 1
 fi
-# ttview2: one left from an ssh window that was closed still holds the port: stop it first
-old() { pidin ar 2>/dev/null | grep '[t]tvlive -t' | awk '{print $1}'; }
-if test -n "$(old)"; then
-    echo "ttview.sh: stopping the ttvlive that still runs"
-    for p in $(old); do kill "$p" 2>/dev/null; done
-    n=0
-    while test -n "$(old)" && test $n -lt 6; do sleep 1; n=$((n + 1)); done
-    for p in $(old); do kill -9 "$p" 2>/dev/null; done
-fi
-rm -f $FLAG
-echo "== ttvlive $SEC s, $MODE" >> /tmp/ttvlive.log
-"$B" -t "$SEC" -p "$H/car.ttv" -a /mnt/app/root/tt -F $FLAG -M "$MODE" &
-P=$!
-trap 'kill $P 2>/dev/null' INT TERM HUP
-# after 8 s: the head unit's picture of the HMI layer alone, to see what the stock HMI draws over us
-(
-    sleep 8
-    if test -f $FLAG && kill -0 $P 2>/dev/null; then
-        rm -f /tmp/tt-view-hmi-$MODE*.png
-        echo /tmp/tt-view-hmi-${MODE}x.png > /tmp/tt-shot
+lines() { n=0; test -f $LOG && n=$(wc -l < $LOG); echo $((n + 0)); }
+at=$(lines)
+more() {
+    to=$(lines)
+    test $to -gt $at && sed -n "$((at + 1)),${to}p" $LOG
+    at=$to
+}
+if ! pidin ar 2>/dev/null | grep '[t]tvlive -p' > /dev/null; then
+    rm -f $GO $FLAG
+    # /mnt/app is read-only, so a missing exec bit cannot be set there: run a copy from /tmp instead.
+    if ! test -x "$B"; then
+        cp "$B" $T/ttvlive && chmod +x $T/ttvlive && B=$T/ttvlive || { echo "ttview.sh: cannot run $H/ttvlive"; exit 1; }
+        echo "ttview.sh: running $T/ttvlive (the flash copy is not executable)"
     fi
-) &
-wait $P
-wait $P 2>/dev/null
-rm -f $FLAG
-trap - INT TERM HUP
-grep "tele nat\|layers:" /tmp/tt-rgd.log | tail -6
+    "$B" -p "$H/car.ttv" -a /mnt/app/root/tt < /dev/null > /dev/null 2>&1 &
+fi
+ended=0
+trap 'ended=1' INT TERM HUP
+echo "$SEC $MODE $$" > $GO
+n=0
+while ! test -f $FLAG && test $ended = 0 && test $n -lt 15; do sleep 1; n=$((n + 1)); done
+more
+if ! test -f $FLAG && test $ended = 0; then
+    rm -f $GO
+    trap - INT TERM HUP
+    echo "ttview.sh: ttvlive did not answer in 15 s. Do not kill it; save $LOG and restart the MMI."
+    exit 1
+fi
+n=0
+# until Ctrl-C, the time is over (ttvlive removes the order) or another ttview.sh took over
+while test $ended = 0 && grep " $$\$" $GO > /dev/null 2>&1; do
+    sleep 1
+    n=$((n + 1))
+    if test $n = 8; then # the head unit's picture of the HMI layer alone: what the stock HMI draws over us
+        rm -f $T/tt-view-hmi-$MODE*.png
+        echo $T/tt-view-hmi-${MODE}x.png > $T/tt-shot
+    fi
+    more
+done
+trap '' INT TERM HUP
+if test -f $GO && ! grep " $$\$" $GO > /dev/null 2>&1; then
+    echo "ttview.sh: another ttview.sh took over"
+    exit 0
+fi
+rm -f $GO
+echo "ttview.sh: stopping, wait 6 s"
+sleep 6
+more
+grep "tele nat\|layers:" $T/tt-rgd.log 2>/dev/null | tail -6
+echo "ttview.sh: done"
