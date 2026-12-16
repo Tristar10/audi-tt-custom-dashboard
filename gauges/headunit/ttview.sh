@@ -1,11 +1,16 @@
 #!/bin/sh
-# ttview.sh (ttview3): the whole telemetry view drawn by ttvlive on layer 61, under the HMI layer.
-#   sh /mnt/app/root/tt/view/ttview.sh [SECONDS] [under|over|hold]     default 120 s, 0 = until Ctrl-C
+# ttview.sh (ttview4): the whole telemetry view drawn by ttvlive on layer 61, under the HMI layer.
+#   sh /mnt/app/root/tt/view/ttview.sh [SECONDS] [under|over|hold] [auto|hide|freeze]
+#                                                                      default 120 s, 0 = until Ctrl-C
 #   sh /mnt/app/root/tt/view/ttview.sh off                             view off from another ssh window
-# Needs ttvlive and car.ttv next to this script and the tele61 jar. The telemetry view has to be on.
+# Needs ttvlive and car.ttv next to this script and the tele61 jar or later. The telemetry view has to be on.
 #   under  (default) the HMI's own pop-ups stay on top
 #   over   ttvlive on top of the HMI layer (as the rev strip overlay ran)
-#   hold   as under, but stays in our own layer list; only if "under" shows the stock map instead
+#   hold   as under, but stays in our own layer list (for comparing, pop-ups may drop it)
+# The third word lets the stock map behind the view rest (tele62 jar, only with under):
+#   hide    switched off as when the map tab is left
+#   freeze  its picture stands still
+#   auto    takes turns every 60 s: as before, hide, as before, freeze; log /tmp/tt-map-rest.log
 # The first call after an MMI start starts ttvlive, which then stays until the MMI restarts. This
 # script only writes and removes its order, /tmp/tt-view-go. NEVER kill ttvlive: closing its window
 # while the display manager still has it is what took the MMI down (tele60, tele61).
@@ -20,9 +25,11 @@ FLAG=$T/tt-ovl-view
 LOG=$T/ttvlive.log
 SEC=${1:-120}
 MODE=${2:-under}
+REST=${3:-}
 if test "$SEC" = off; then rm -f $GO; echo "ttview.sh: off, the jar takes the view back within about 5 s"; exit 0; fi
-case "$SEC" in *[!0-9]*) echo "ttview.sh [SECONDS|off] [under|over|hold]"; exit 2;; esac
-case "$MODE" in under|over|hold) ;; *) echo "ttview.sh [SECONDS|off] [under|over|hold]"; exit 2;; esac
+case "$SEC" in *[!0-9]*) echo "ttview.sh [SECONDS|off] [under|over|hold] [auto|hide|freeze]"; exit 2;; esac
+case "$REST" in ""|auto|hide|freeze) ;; *) echo "ttview.sh [SECONDS|off] [under|over|hold] [auto|hide|freeze]"; exit 2;; esac
+case "$MODE" in under|over|hold) ;; *) echo "ttview.sh [SECONDS|off] [under|over|hold] [auto|hide|freeze]"; exit 2;; esac
 if test -f $T/tt-ovl-strip; then echo "ttview.sh: the rev strip overlay runs (ttovl.sh), stop it first"; exit 1; fi
 test -f "$H/car.ttv" || { echo "ttview.sh: no $H/car.ttv"; exit 1; }
 if pidin ar 2>/dev/null | grep '[t]tvlive -t' > /dev/null; then
@@ -46,6 +53,7 @@ if ! pidin ar 2>/dev/null | grep '[t]tvlive -p' > /dev/null; then
     "$B" -p "$H/car.ttv" -a /mnt/app/root/tt < /dev/null > /dev/null 2>&1 &
 fi
 ended=0
+case "$REST" in auto|hide|freeze) echo "$REST" > $T/tt-map-rest;; *) rm -f $T/tt-map-rest;; esac
 trap 'ended=1' INT TERM HUP
 echo "$SEC $MODE $$" > $GO
 n=0
@@ -57,15 +65,9 @@ if ! test -f $FLAG && test $ended = 0; then
     echo "ttview.sh: ttvlive did not answer in 15 s. Do not kill it; save $LOG and restart the MMI."
     exit 1
 fi
-n=0
 # until Ctrl-C, the time is over (ttvlive removes the order) or another ttview.sh took over
 while test $ended = 0 && grep " $$\$" $GO > /dev/null 2>&1; do
     sleep 1
-    n=$((n + 1))
-    if test $n = 8; then # the head unit's picture of the HMI layer alone: what the stock HMI draws over us
-        rm -f $T/tt-view-hmi-$MODE*.png
-        echo $T/tt-view-hmi-${MODE}x.png > $T/tt-shot
-    fi
     more
 done
 trap '' INT TERM HUP
@@ -77,5 +79,5 @@ rm -f $GO
 echo "ttview.sh: stopping, wait 6 s"
 sleep 6
 more
-grep "tele nat\|layers:" $T/tt-rgd.log 2>/dev/null | tail -6
+grep "tele nat\|layers:\|tele map" $T/tt-rgd.log 2>/dev/null | tail -6
 echo "ttview.sh: done"

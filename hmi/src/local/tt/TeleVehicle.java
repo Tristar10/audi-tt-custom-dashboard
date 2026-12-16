@@ -43,8 +43,14 @@ final class TeleVehicle implements DSICarVehicleStatesListener {
     private static int hfCount;
     private static long mfAt;
     private static long scrAt;
+    private static volatile String speed = "?";
 
     private TeleVehicle() {
+    }
+
+    /** tele62: the car's speed as last reported, for TeleMap's log. */
+    static String speed() {
+        return speed;
     }
 
     static void poll(long now) {
@@ -168,6 +174,9 @@ final class TeleVehicle implements DSICarVehicleStatesListener {
             n = hfCount;
             hfCount = 0;
             hfAt = now;
+        }
+        if (o != null && o.vehicleSpeed != null) {
+            speed = String.valueOf(o.vehicleSpeed.speedValue);
         }
         line(new StringBuffer("high, ").append(n).append(" updates").toString(), o, v, true);
     }

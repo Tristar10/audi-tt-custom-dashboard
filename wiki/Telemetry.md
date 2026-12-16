@@ -1253,9 +1253,29 @@ and empty bars only; 7 sheets with the current text styles.
 - **Not CarPlay, or not only:** in the last run (795-948 s) the iPhone had been gone for over a minute, yet
   from about 826 to 900 s only 84-180 of 176-240 frames per 5 s were drawn, swaps 40-57 ms in the
   worst blocks, 60-70 ms back to back, arrival to shown p50 up to 95 ms. Before and after: every
-  frame drawn, swap 0-1 ms. Probably the car was moving (the log has no speed there). Suspect: the
+  frame drawn, swap 0-1 ms. The car was moving (user; the log has no speed there). Suspect: the
   stock map still draws while the car moves, although layer 19 is in no list.
 - The stock map interface has `viewFreeze`, `viewSetVisible`, `setFrameRateMode` and
   `suspendMapViewer` (`org.dsi.ifc.map.DSIMapViewerControl`): a way to test that. Not tried.
 - **The 1.4-1.5 s freeze about 10 s into each run** is our own: `ttview.sh` asks for the head unit's
   picture then (`tt-shot`). To be taken out of normal runs.
+
+### tele62: the stock map rests behind the view (2026-12-16, PC-tested, not on the car yet)
+
+- **Why:** frames drop only while the car moves, with or without the iPhone. Layer 19 is in no list
+  then, but that only hides the map: nothing in our jar ever told the navigation to stop drawing.
+  The manual test in the parking lot (`dc 906 61 16; sc 0 906`) stayed in a list of our own, tele60
+  goes back to the HMI's context 10; `ttview.sh 0 hold` is the closest to it today.
+- **`TeleMap`** calls the map viewer's own DSI service (OSGi `org.dsi.ifc.map.DSIMapViewerControl`,
+  `DEVICE_INSTANCE` 0). The stock classes that hold it are version 49 and stay untouched.
+  `hide` = `viewSetVisible(false)`, which stock `Context.showMap(false)` sends; `freeze` =
+  `setFrameRateMode(0)`, the interface's "image frozen". Repeated every 2 s while the map tab shows,
+  undone as soon as the native view is leaving, or at the next visit to the tab.
+- **Off unless asked for:** third word of `ttview.sh`: `auto`, `hide` or `freeze` (`/tmp/tt-map-rest`).
+  `auto` = 60 s each of keep, hide, keep, freeze. `/tmp/tt-map-rest.log`: every 5 s the seconds since
+  ttvlive started (as in `ttvlive.log`), what is in force and the car's speed.
+- `ttview.sh` no longer asks for the picture that froze the view for 1.5 s.
+- **PC check:** 12 checks with a fake map service (tab changes, end on another tab, auto order,
+  everything undone at the end). Only the car can show whether the navigation obeys and whether the
+  frames come back.
+- Catch-up (glide) stays off: the user saw the rpm lag behind the engine.

@@ -96,6 +96,7 @@ public final class Layers implements Runnable {
             try {
                 mapView();
                 TtPanel.poll();
+                TeleMap.tick(nat != TeleNat.OFF && TeleNat.wanted() != TeleNat.OFF); // tele62
                 if (n % 5 == 0) {
                     Card.tick();
                     AutoZoom.tick();
