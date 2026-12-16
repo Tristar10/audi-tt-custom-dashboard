@@ -1196,6 +1196,21 @@ and empty bars only; 7 sheets with the current text styles.
   and with it every log lost). Cause not proven. Untested state in tele60: layer 60 in no list while
   the CarPlay renderer kept its picture on, and the jar ran `dmdt` and a banner switch at the unplug.
 
+### Data arrives in step with the Wi-Fi beacon (2026-12-16, cause open)
+
+- In both saved receive traces (5 and 9 December) the frames come in bunches with a period of
+  **102.4 ms**, the Wi-Fi beacon interval, from OpenHaldex and the powertrain board alike (phase lock
+  0.95 / 0.89 and 0.74 / 0.73). The boards' own send times stay 22-25 ms apart.
+- So of about 50 rpm values a second only about 26 (5 Dec) or 17 (9 Dec) reach a 60 Hz screen as a
+  new picture. Delay over the best frame, OpenHaldex: 5 Dec p50 15, p95 55, max 80 ms; 9 Dec p50 61,
+  p95 955 ms (backlogs of seconds, not explained). No driving trace yet.
+- Suspects: Wi-Fi/Bluetooth sharing one radio on the ESP32 boards, power save, or the MMI's hotspot.
+- The long dropouts (4.4-5.4 s, then 2.1-2.5 s) are a different problem: OpenHaldex only, five cases,
+  the powertrain board kept arriving.
+- **`gauges/headunit/ttbunch.sh`** (kit bunch1) records the parked test agreed with the OpenHaldex
+  session: its test firmware steps through Bluetooth states by itself while the script records 30 s
+  traces back to back, cut by the frames' seq numbers afterwards. PC-tested, not run in the car.
+
 ### tele61 (2026-12-16, not on the car yet)
 
 - The stock parts are hidden while ttvlive shows on the map: main nodes of EALManager's screens,
