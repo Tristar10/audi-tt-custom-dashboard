@@ -170,31 +170,104 @@ static int loadstrip(const char *f) {
     return 0;
 }
 
+/*
+ * The jar's own art files (TeleView.CAR_FILES), read from its folder: car pictures, notch glow,
+ * Sport bloom, emblem. IMAGE slots name them by number (size). Straight RGBA, premultiplied here
+ * with the jar's whole-number division.
+ */
+static const struct {
+    const char *name;
+    int w, h;
+} ART[] = {{"hx-car-up", 128, 264}, {"hx-car-side", 384, 186}, {"notch-glow", 248, 124}, {"sp-chibi-white", 69, 96},
+           {"sp-chibi-doll", 73, 86}, {"sp-bloom", 256, 256}, {"sp-emblem", 340, 340}, {"sp-bloom-hot", 256, 256}};
+#define NART ((int) (sizeof ART / sizeof ART[0]))
+static unsigned char *art[sizeof ART / sizeof ART[0]];
+
+static unsigned char *loadrgba(const char *dir, const char *name, int w, int h) {
+    char f[512];
+    long n = 0, j;
+    unsigned char *p;
+    snprintf(f, sizeof f, "%s/%s.rgba", dir, name);
+    p = loadfile(f, &n);
+    if (!p || n != 4L * w * h) {
+        free(p);
+        return NULL;
+    }
+    for (j = 0; j < n; j += 4) {
+        int a = p[j + 3];
+        p[j] = (unsigned char) (p[j] * a / 255);
+        p[j + 1] = (unsigned char) (p[j + 1] * a / 255);
+        p[j + 2] = (unsigned char) (p[j + 2] * a / 255);
+    }
+    return p;
+}
+
+/* The art, and the jar's strip pictures in place of the TTS4 ones. Returns how many were read. */
+static int loadart(const char *dir) {
+    unsigned char *lit, *red, *track;
+    int i, got = 0;
+    for (i = 0; i < NART; i++) {
+        art[i] = loadrgba(dir, ART[i].name, ART[i].w, ART[i].h);
+        got += art[i] != NULL;
+    }
+    lit = loadrgba(dir, "strip-lit", sw, sh);
+    red = loadrgba(dir, "strip-red", sw, sh);
+    track = loadrgba(dir, "strip-track", sw, sh);
+    if (lit && red && track) {
+        pic_lit = lit;
+        pic_red = red;
+        pic_track = track;
+        got += 3;
+    }
+    return got;
+}
+
 /* ---------------------------------------------------------------- the frame */
 
-static unsigned char *fb;   /* RGB */
+static float *fb;           /* RGB, 0..255 */
 static unsigned char *clip; /* optional coverage of the visible area */
 /*
- * Draw order: the static picture already holds every fixed slot. A fixed slot that comes after a
- * changing one in the jar's order lies on top of it (a shadow, a dark band, a highlight), so it is
- * drawn again, but only on the pixels the changing slots before it touched (dirty); elsewhere the
- * picture has it already. pass: 1 = changing slot (marks dirty), 2 = fixed slot (dirty pixels only).
+ * Draw order: the static picture already holds every fixed slot, also those that lie on top of a
+ * changing one (a shadow, a dark card, a highlight). first[] = the first changing slot on each
+ * pixel (PASS_MARK). Fixed slots above it are first taken off the picture again, last one first
+ * (PASS_OFF: dst = (dst - src) / (1 - a)), then everything is drawn in the jar's order (PASS_DRAW),
+ * a fixed slot only where a changing one lies below it. fb is float so this does not add up errors.
  */
-static unsigned char *dirty;
-static int pass = 1;
+enum { PASS_MARK, PASS_OFF, PASS_DRAW };
+static short *first;
+static int pass, cur, curdyn;
+/*
+ * The car's look (2026-12-16, measured on its own frames): the jar multiplies a picture's colour by
+ * its alpha (TeleView.put) and the HMI's blending multiplies by alpha again, so half-transparent
+ * boxes, quads, icons and soft edges come out darker than the layout says: dst = c a a + dst (1 - a).
+ * Texts blend normally. 0 = the simulator's look (plain alpha).
+ */
+static int carlook = 1;
+static int istext;
+static double turn_dx, turn_dy; /* turned texts: shift in the text's own directions, pixels */
 
 /* premultiplied source (0..1 each) over the frame pixel */
 static void put(int x, int y, float r, float g, float b, float a) {
-    unsigned char *p;
+    float *p;
     float c;
+    int i;
     if (x < 0 || y < 0 || x >= SW || y >= SH || a <= 0) {
         return;
     }
-    if (dirty) {
-        if (pass == 2 && !dirty[y * SW + x]) {
-            return;
+    i = y * SW + x;
+    if (pass == PASS_MARK) {
+        if (!first[i]) {
+            first[i] = (short) cur;
         }
-        dirty[y * SW + x] = 1;
+        return;
+    }
+    if (!curdyn && (!first[i] || first[i] > cur)) {
+        return;
+    }
+    if (carlook && !istext) {
+        r *= a;
+        g *= a;
+        b *= a;
     }
     if (clip) {
         c = clip[y * SW + x] / 255.0f;
@@ -206,10 +279,18 @@ static void put(int x, int y, float r, float g, float b, float a) {
         b *= c;
         a *= c;
     }
-    p = fb + 3 * (y * SW + x);
-    p[0] = (unsigned char) (r * 255 + p[0] * (1 - a) + 0.5f);
-    p[1] = (unsigned char) (g * 255 + p[1] * (1 - a) + 0.5f);
-    p[2] = (unsigned char) (b * 255 + p[2] * (1 - a) + 0.5f);
+    p = fb + 3 * i;
+    if (pass == PASS_OFF) {
+        if (a < 0.98f) { /* under an opaque one nothing shows */
+            p[0] = (p[0] - r * 255) / (1 - a);
+            p[1] = (p[1] - g * 255) / (1 - a);
+            p[2] = (p[2] - b * 255) / (1 - a);
+        }
+        return;
+    }
+    p[0] = r * 255 + p[0] * (1 - a);
+    p[1] = g * 255 + p[1] * (1 - a);
+    p[2] = b * 255 + p[2] * (1 - a);
 }
 
 /* colour (rgba) at coverage cov 0..1 */
@@ -222,17 +303,17 @@ static void putc_(int x, int y, unsigned int rgba, float cov) {
  * A premultiplied RGBA picture (w x h, bytes) whose upright top-left is at (px, py), turned by deg
  * about (cx, cy), tinted by rgba (multiplied; white pictures take the slot's colour). Upright: copied.
  */
-static void picture(const unsigned char *src, int w, int h, int px, int py, double deg, double cx, double cy,
+static void picture(const unsigned char *src, int w, int h, double px, double py, double deg, double cx, double cy,
                     unsigned int rgba) {
     float tr = (rgba >> 24) / 255.0f, tg = ((rgba >> 16) & 255) / 255.0f, tb = ((rgba >> 8) & 255) / 255.0f;
     float ta = (rgba & 255) / 255.0f;
     int x, y;
-    if (deg == 0) {
+    if (deg == 0 && px == floor(px)) {
         for (y = 0; y < h; y++) {
             for (x = 0; x < w; x++) {
                 const unsigned char *s = src + 4 * (y * w + x);
                 if (s[3]) {
-                    put(px + x, py + y, s[0] / 255.0f * tr * ta, s[1] / 255.0f * tg * ta, s[2] / 255.0f * tb * ta,
+                    put((int) px + x, (int) py + y, s[0] / 255.0f * tr * ta, s[1] / 255.0f * tg * ta, s[2] / 255.0f * tb * ta,
                         s[3] / 255.0f * ta);
                 }
             }
@@ -279,6 +360,30 @@ static void picture(const unsigned char *src, int w, int h, int px, int py, doub
     }
 }
 
+/* A premultiplied picture stretched to w x h (bilinear, edge pixels held), as the jar's setScale. */
+static void stretched(const unsigned char *src, int tw, int th, int px, int py, int w, int h) {
+    int x, y, k, c;
+    for (y = 0; y < h; y++) {
+        double v = (y + 0.5) * th / h - 0.5;
+        int y0 = (int) floor(v);
+        for (x = 0; x < w; x++) {
+            double u = (x + 0.5) * tw / w - 0.5;
+            int x0 = (int) floor(u);
+            float acc[4] = {0, 0, 0, 0};
+            for (k = 0; k < 4; k++) {
+                int sx = x0 + (k & 1), sy = y0 + (k >> 1);
+                double wgt = ((k & 1) ? u - x0 : 1 - u + x0) * ((k >> 1) ? v - y0 : 1 - v + y0);
+                sx = sx < 0 ? 0 : sx >= tw ? tw - 1 : sx;
+                sy = sy < 0 ? 0 : sy >= th ? th - 1 : sy;
+                for (c = 0; c < 4; c++) {
+                    acc[c] += (float) (wgt * src[4 * (sy * tw + sx) + c] / 255.0);
+                }
+            }
+            put(px + x, py + y, acc[0], acc[1], acc[2], acc[3]);
+        }
+    }
+}
+
 /* ---------------------------------------------------------------- shapes */
 
 static int inside(const double *xs, const double *ys, int n, double x, double y) {
@@ -289,6 +394,63 @@ static int inside(const double *xs, const double *ys, int n, double x, double y)
         }
     }
     return c;
+}
+
+/*
+ * The jar's own soft edges (TeleView.coverage): distance of the pixel's centre to the nearest edge.
+ * Shapes over 40000 pixels (the launch banner's glow) are drawn at half size and stretched.
+ */
+static void quad(const double *xs, const double *ys, int x0, int y0, int w, int h, unsigned int rgba) {
+    double nx[4], ny[4], nc[4], area = 0, sgn;
+    int k, j, ne = 0, x, y, sc = w * h > 40000 ? 2 : 1, tw = (w + sc - 1) / sc, th = (h + sc - 1) / sc;
+    int a = rgba & 255;
+    unsigned char *px;
+    for (k = 0, j = 3; k < 4; j = k++) {
+        area += xs[j] * ys[k] - xs[k] * ys[j];
+    }
+    sgn = area >= 0 ? 1 : -1;
+    for (k = 0; k < 4; k++) {
+        double ex, ey, len;
+        j = (k + 1) & 3;
+        ex = (xs[j] - xs[k]) / sc;
+        ey = (ys[j] - ys[k]) / sc;
+        len = sqrt(ex * ex + ey * ey);
+        if (len < 0.01) {
+            continue;
+        }
+        nx[ne] = -ey / len * sgn;
+        ny[ne] = ex / len * sgn;
+        nc[ne] = -(nx[ne] * (xs[k] - x0) / sc + ny[ne] * (ys[k] - y0) / sc);
+        ne++;
+    }
+    px = calloc((size_t) tw * th, 4);
+    if (!px) {
+        return;
+    }
+    for (y = 0; y < th; y++) {
+        for (x = 0; x < tw; x++) {
+            double d = 1e9;
+            int c;
+            for (k = 0; k < ne; k++) {
+                double dk = nx[k] * (x + 0.5) + ny[k] * (y + 0.5) + nc[k];
+                if (dk < d) {
+                    d = dk;
+                }
+            }
+            d += 0.5;
+            c = a * (d <= 0 ? 0 : d >= 1 ? 255 : (int) (d * 255)) / 255;
+            px[4 * (y * tw + x)] = (unsigned char) ((rgba >> 24) * c / 255);
+            px[4 * (y * tw + x) + 1] = (unsigned char) ((rgba >> 16 & 255) * c / 255);
+            px[4 * (y * tw + x) + 2] = (unsigned char) ((rgba >> 8 & 255) * c / 255);
+            px[4 * (y * tw + x) + 3] = (unsigned char) c;
+        }
+    }
+    if (sc == 1) {
+        picture(px, tw, th, x0, y0, 0, 0, 0, 0xffffffffu);
+    } else {
+        stretched(px, tw, th, x0, y0, w, h);
+    }
+    free(px);
 }
 
 static void polygon(const double *xs, const double *ys, int n, unsigned int rgba) {
@@ -303,6 +465,12 @@ static void polygon(const double *xs, const double *ys, int n, unsigned int rgba
     for (y = (int) floor(miny); y < (int) ceil(maxy); y++) {
         for (x = (int) floor(minx); x < (int) ceil(maxx); x++) {
             int hits = 0;
+            if (carlook) { /* a turned box is a plain picture there: hard edges */
+                if (inside(xs, ys, n, x + 0.5, y + 0.5)) {
+                    putc_(x, y, rgba, 1);
+                }
+                continue;
+            }
             for (sy = 0; sy < 8; sy++) {
                 for (sx = 0; sx < 8; sx++) {
                     hits += inside(xs, ys, n, x + (sx + 0.5) / 8, y + (sy + 0.5) / 8);
@@ -387,12 +555,41 @@ static int textw(Style *s, const unsigned short *t, int n) {
 
 static int missing;
 
+/*
+ * Each glyph's place from the text's start. Letter pairs the car sets closer were not measured one
+ * by one, but a whole string's width was: what it is short of its letters goes to the usual pairs.
+ */
+static void pens(Style *s, const unsigned short *t, int n, int tw, int *pen) {
+    static const char pairs[][3] = {"RO", "RQ", "TA", "AT", "Y ", "DY", "T "};
+    int i, k, sum = 0, d;
+    int adv[64];
+    for (i = 0; i < n; i++) {
+        Glyph *g = glyph(s, t[i]);
+        adv[i] = (g && g->adv >= 0 ? g->adv : s->size / 2) + (i + 1 < n ? kern(s, t[i], t[i + 1]) : 0);
+        sum += adv[i];
+    }
+    d = tw - sum;
+    for (k = 0; k < (int) (sizeof pairs / sizeof pairs[0]) && d < 0; k++) {
+        for (i = 0; i + 1 < n && d < 0; i++) {
+            if (t[i] == pairs[k][0] && t[i + 1] == pairs[k][1]) {
+                adv[i]--;
+                d++;
+            }
+        }
+    }
+    for (i = 0, sum = 0; i < n; i++) {
+        pen[i] = sum;
+        sum += adv[i];
+    }
+}
+
 static void text(int x, int y, int size, int bold, int align, double deg, unsigned int rgba, const unsigned short *t,
                  int n) {
     Style *s = style(bold, size);
     int cx = x, tw, pen, i, minx = 1 << 30, miny = 1 << 30, maxx = -(1 << 30), maxy = -(1 << 30);
     unsigned char *buf;
-    int bw, bh;
+    int bw, bh, at[64];
+    double sx, sy;
     if (!s) {
         fprintf(stderr, "ttview: no style bold %d size %d\n", bold, size);
         missing++;
@@ -400,9 +597,11 @@ static void text(int x, int y, int size, int bold, int align, double deg, unsign
     }
     tw = textw(s, t, n);
     pen = x - (align == 1 ? tw / 2 : align == 2 ? tw : 0);
+    pens(s, t, n, tw, at);
     /* the glyphs' box, then draw them into an upright white picture and put that */
-    for (i = 0, x = pen; i < n; i++) {
+    for (i = 0; i < n; i++) {
         Glyph *g = glyph(s, t[i]);
+        x = pen + at[i];
         if (!g) {
             fprintf(stderr, "ttview: style %d has no '%c' (%d)\n", s->k, t[i] < 128 ? t[i] : '?', t[i]);
             missing++;
@@ -412,7 +611,6 @@ static void text(int x, int y, int size, int bold, int align, double deg, unsign
             if (x + g->ox + g->w > maxx) maxx = x + g->ox + g->w;
             if (y + g->oy + g->h > maxy) maxy = y + g->oy + g->h;
         }
-        x += (g && g->adv >= 0 ? g->adv : s->size / 2) + (i + 1 < n ? kern(s, t[i], t[i + 1]) : 0);
     }
     if (maxx <= minx) {
         return;
@@ -420,8 +618,9 @@ static void text(int x, int y, int size, int bold, int align, double deg, unsign
     bw = maxx - minx;
     bh = maxy - miny;
     buf = calloc((size_t) bw * bh * 4, 1);
-    for (i = 0, x = pen; i < n; i++) {
+    for (i = 0; i < n; i++) {
         Glyph *g = glyph(s, t[i]);
+        x = pen + at[i];
         if (g && g->w > 0) {
             int gx, gy;
             for (gy = 0; gy < g->h; gy++) {
@@ -434,9 +633,17 @@ static void text(int x, int y, int size, int bold, int align, double deg, unsign
                 }
             }
         }
-        x += (g && g->adv >= 0 ? g->adv : s->size / 2) + (i + 1 < n ? kern(s, t[i], t[i + 1]) : 0);
     }
-    picture(buf, bw, bh, minx, miny, deg, cx, y, rgba); /* turned about the slot's (x, y), as the jar */
+    /* the jar centres with width / 2f: an odd width lands between two pixels (and gets soft) */
+    sx = carlook && align == 1 && (tw & 1) ? -0.5 : 0;
+    sy = 0;
+    if (deg != 0) {
+        sx += turn_dx;
+        sy += turn_dy;
+    }
+    istext = 1;
+    picture(buf, bw, bh, minx + sx, miny + sy, deg, cx, y, rgba); /* turned about the slot's (x, y) */
+    istext = 0;
     free(buf);
 }
 
@@ -507,8 +714,12 @@ static int loadslots(const char *statf, const char *framef) {
         while (!gb && fgets(line, sizeof line, b)) {
             gb = parse(line, &sb);
         }
-        if (!ga || !gb) {
+        if (!gb) {
             break;
+        }
+        if (!ga) { /* slots past the static list (the launch banner): all changing, on top */
+            sa = sb;
+            sa.dyn = 1;
         }
         if (sa.i != sb.i || sa.kind != sb.kind) {
             fprintf(stderr, "ttview: slot lists differ at %d\n", sa.i);
@@ -530,7 +741,11 @@ static void draw(Slot *s) {
         box(s->x, s->y, s->w, s->h, s->rot, s->rgba);
         break;
     case QUAD:
-        polygon(s->qx, s->qy, 4, s->rgba);
+        if (carlook) {
+            quad(s->qx, s->qy, s->x, s->y, s->w, s->h, s->rgba);
+        } else {
+            polygon(s->qx, s->qy, 4, s->rgba);
+        }
         break;
     case TEXT:
         text(s->x, s->y, s->size, s->bold, s->align, s->rot, s->rgba, s->t, s->n);
@@ -567,6 +782,13 @@ static void draw(Slot *s) {
             }
         }
         break;
+    case IMAGE:
+        if (s->size < 0 || s->size >= NART || !art[s->size]) {
+            missing++;
+            break;
+        }
+        stretched(art[s->size], ART[s->size].w, ART[s->size].h, s->x, s->y, s->w, s->h);
+        break;
     default:
         fprintf(stderr, "ttview: slot %d kind %d not drawn\n", s->i, s->kind);
         missing++;
@@ -576,6 +798,7 @@ static void draw(Slot *s) {
 #ifdef PCTEST
 int main(int argc, char **argv) {
     long n;
+    unsigned char *raw;
     int i, drawn = 0, again = 0, skipped = 0, k[6] = {0, 0, 0, 0, 0, 0};
     FILE *o;
     if (argc < 7) {
@@ -589,10 +812,14 @@ int main(int argc, char **argv) {
     if (loadstrip(argv[2]) != 0) {
         fprintf(stderr, "ttview: no strip pictures (%s)\n", argv[2]);
     }
-    fb = loadfile(argv[3], &n);
-    if (!fb || n != 3L * SW * SH) {
+    raw = loadfile(argv[3], &n);
+    if (!raw || n != 3L * SW * SH) {
         fprintf(stderr, "ttview: %s is not %dx%d RGB\n", argv[3], SW, SH);
         return 1;
+    }
+    fb = malloc(3L * SW * SH * sizeof(float));
+    for (i = 0; i < 3 * SW * SH; i++) {
+        fb[i] = raw[i];
     }
     if (loadslots(argv[4], argv[5]) != 0) {
         return 1;
@@ -600,30 +827,42 @@ int main(int argc, char **argv) {
     if (argc > 7) {
         clip = loadfile(argv[7], &n);
     }
-    dirty = calloc(SW * SH, 1);
-    for (i = 1; i < nslots; i++) {
-        if (!slots[i].vis) {
-            continue;
-        }
-        if (slots[i].dyn) {
-            pass = 1;
-            draw(&slots[i]);
-            drawn++;
-            if (slots[i].kind >= 0 && slots[i].kind < 6) {
-                k[slots[i].kind]++;
-            }
-        } else if (drawn) {
-            pass = 2;
-            if (slots[i].kind == IMAGE) {
-                skipped++;
+    first = calloc(SW * SH, sizeof(short));
+    if (getenv("TTV_ART")) {
+        loadart(getenv("TTV_ART"));
+    }
+    carlook = !getenv("TTV_SIM"); /* compare with a simulator frame */
+    turn_dx = getenv("TTV_DX") ? atof(getenv("TTV_DX")) : turn_dx;
+    turn_dy = getenv("TTV_DY") ? atof(getenv("TTV_DY")) : turn_dy;
+    for (pass = PASS_MARK; pass <= PASS_DRAW; pass++) {
+        int j;
+        for (j = 1; j < nslots; j++) {
+            Slot *q = &slots[pass == PASS_OFF ? nslots - j : j];
+            cur = (int) (q - slots);
+            curdyn = q->dyn;
+            if (!q->vis || (pass == PASS_MARK && !q->dyn) || (pass == PASS_OFF && q->dyn)) {
                 continue;
             }
-            draw(&slots[i]);
-            again++;
+            if (q->kind == IMAGE && (q->size < 0 || q->size >= NART || !art[q->size])) {
+                skipped += pass == PASS_DRAW;
+                continue;
+            }
+            draw(q);
+            if (pass == PASS_DRAW && q->dyn) {
+                drawn++;
+                if (q->kind >= 0 && q->kind < 6) {
+                    k[q->kind]++;
+                }
+            } else if (pass == PASS_DRAW) {
+                again++;
+            }
         }
     }
+    for (i = 0; i < 3 * SW * SH; i++) {
+        raw[i] = (unsigned char) (fb[i] < 0 ? 0 : fb[i] > 255 ? 255 : fb[i] + 0.5f);
+    }
     o = fopen(argv[6], "wb");
-    fwrite(fb, 1, 3L * SW * SH, o);
+    fwrite(raw, 1, 3L * SW * SH, o);
     fclose(o);
     printf("ttview: %d styles, %d icons; %d slots, %d drawn (box %d text %d quad %d icon %d strip %d), %d fixed ones "
            "again on top, %d pictures not, %d missing\n", nstyles, nicons, nslots, drawn, k[0], k[1], k[2], k[3], k[4],

@@ -1149,3 +1149,18 @@ and empty bars only; 7 sheets with the current text styles.
 - **dmdt:** `gs` prints nothing on this unit (31 calls, rc 0, 0 bytes); `gc` works (162
   contexts) and the lists stay the same during drive select, start-stop, ESC and volume pop-ups.
   So the pop-ups do not show as a layer-list change here.
+- **The car's look explained (2026-12-16): it is blending, not stacking.** The slot order is right.
+  The jar multiplies a picture's colour by its alpha (`TeleView.put`) and the HMI multiplies by
+  alpha again: `dst = c*a*a + dst*(1-a)` for boxes, quads, icons and pictures; texts blend
+  normally. So half-transparent pieces are darker on the car than in the simulator (`TTV_SIM=1`
+  keeps the simulator's look). `ttview.c` also follows the jar's own edge formula, half-size
+  drawing of shapes over 40 000 px (launch banner glow), half-pixel centring of odd text widths,
+  and closes letter pairs (RO, TA, "Y "...) by what a whole string's width is short. Fixed slots
+  above a changing one are taken off the static picture first, then everything is drawn in order.
+  `TTV_ART=dir` reads the jar's art (notch glow, Sport bloom/emblem, Haldex cars) and its strip
+  pictures: ttovl's `ovl-strip.rgba` has a different lit picture from `strip-lit.rgba`.
+- **C against all 20 car frames** (Classic and Sport: live d1-d6, Haldex d1-d2, power d1-d2,
+  launch banners in d5/d6; 777 600 pixels each), pixels more than 24 levels off: Classic live
+  d1 3386 -> 296, Classic 296-455; Sport live and power 0-30, Sport Haldex 101-115. Left over:
+  edges of the turned texts (AUTOCROSS, 40 %), Haldex tyre outlines, warning-icon edges. The theme
+  was on for all of them. Still open: the display side and the jar sending the slot list.
