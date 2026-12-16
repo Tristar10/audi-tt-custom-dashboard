@@ -23,6 +23,15 @@ if ! test -x "$B"; then
     cp "$B" /tmp/ttvlive && chmod +x /tmp/ttvlive && B=/tmp/ttvlive || { echo "ttview.sh: cannot run $H/ttvlive"; exit 1; }
     echo "ttview.sh: running /tmp/ttvlive (the flash copy is not executable)"
 fi
+# ttview2: one left from an ssh window that was closed still holds the port: stop it first
+old() { pidin ar 2>/dev/null | grep '[t]tvlive -t' | awk '{print $1}'; }
+if test -n "$(old)"; then
+    echo "ttview.sh: stopping the ttvlive that still runs"
+    for p in $(old); do kill "$p" 2>/dev/null; done
+    n=0
+    while test -n "$(old)" && test $n -lt 6; do sleep 1; n=$((n + 1)); done
+    for p in $(old); do kill -9 "$p" 2>/dev/null; done
+fi
 rm -f $FLAG
 echo "== ttvlive $SEC s, $MODE" >> /tmp/ttvlive.log
 "$B" -t "$SEC" -p "$H/car.ttv" -a /mnt/app/root/tt -F $FLAG -M "$MODE" &

@@ -894,6 +894,17 @@ public final class TtPanel {
      * above the G24 KDK background viewport (220) that covered our panels in v24; "front": the
      * HMI's popupsUnboundFront layer in the main viewport (210), as in v19-v24.
      */
+    /** tele61, HMI thread: the native telemetry view lies under the HMI and cannot cover our panel: off meanwhile. */
+    static void covered(boolean on) {
+        try {
+            if (topNode != null) {
+                topNode.setVisible(!on);
+            }
+        } catch (Throwable t) {
+            RgdBus.note(new StringBuffer("panel covered ").append(String.valueOf(t)).toString());
+        }
+    }
+
     private static IWrappedNode3D parent(EALManager m) {
         if (!parentMode.equals("top")) {
             return m.getPartialPopupsFrontNode();

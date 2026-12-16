@@ -265,7 +265,7 @@ public final class TeleView implements Runnable {
             // waited for in 2 ms steps (up to the 2 s loss limit below), not a whole extra tick
             // tele60: the native view waits for no HMI job: up to 60 frames/s, and at once on a new rpm
             boolean nat = TeleNat.shows();
-            long period = nat ? (fastTick ? 16L : 33L) : tickMs > 0 ? tickMs : fastTick ? 33L : 50L;
+            long period = nat ? (fastTick || TeleNat.moving() ? 16L : 33L) : tickMs > 0 ? tickMs : fastTick ? 33L : 50L;
             if (nat) {
                 TeleNat.pause(nextTick - System.currentTimeMillis());
             } else {
@@ -463,6 +463,7 @@ public final class TeleView implements Runnable {
                         }
                         if (TeleNat.shows() && !UI.isOpen()) {
                             f = TeleFrame.hidden();
+                            f.bare = !TeleNat.over();
                             needMore = false;
                         } else {
                         f = TeleFrame.of(layout, fkey);
@@ -1211,7 +1212,43 @@ public final class TeleView implements Runnable {
 
     // ---------------------------------------------------------------- HMI thread
 
+    /** tele61: the stock parts are hidden now. */
+    private static boolean bareNow;
+
+    /**
+     * tele61: the stock map screen's info bar (altitude, street, scale) and the two side tabs lie in
+     * the HMI layer, above ttvlive; this view used to cover them. Their nodes are switched off while
+     * ttvlive shows on the map. Pop-ups and opened drawers have layers of their own: not touched.
+     */
+    private static void stockParts(EALManager m, boolean bare) {
+        if (bare == bareNow) {
+            return;
+        }
+        bareNow = bare;
+        int n = stockPart(m.getScreensLayer(), !bare) + stockPart(m.getOptionDrawerClosedLayer(), !bare)
+            + stockPart(m.getSelectionDrawerClosedLayer(), !bare);
+        TtPanel.covered(bare);
+        m.fireRenderEvent();
+        RgdBus.note(new StringBuffer("tele nat: stock map bar and tabs ").append(bare ? "hidden" : "back").append(" (")
+            .append(n).append(" of 3 layers)").toString());
+    }
+
+    private static int stockPart(IWrappedLayer l, boolean on) {
+        try {
+            if (l != null && l.getMainNode() != null) {
+                l.getMainNode().setVisible(on);
+                return 1;
+            }
+        } catch (Throwable t) {
+            RgdBus.note(new StringBuffer("tele nat: stock part ").append(String.valueOf(t)).toString());
+        }
+        return 0;
+    }
+
     static String onHmiThread(EALManager m, TeleFrame f) {
+        if (!f.warm) {
+            stockParts(m, f.bare);
+        }
         if (!f.show) {
             if (root != null && shownVisible) {
                 root.setVisible(false);

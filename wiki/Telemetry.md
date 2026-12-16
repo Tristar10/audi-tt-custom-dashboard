@@ -1165,7 +1165,7 @@ and empty bars only; 7 sheets with the current text styles.
   edges of the turned texts (AUTOCROSS, 40 %), Haldex tyre outlines, warning-icon edges. The theme
   was on for all of them.
 
-### ttvlive + tele60: the whole view native (built 2026-12-16, not on the car yet)
+### ttvlive + tele60: the whole view native (2026-12-16)
 
 - **`ttvlive.c`** includes `ttview.c` for the pack, art and text rules and draws with GLES2 on
   displayable 61 (1440 x 542, opaque black background while showing, clear when the view is off).
@@ -1188,4 +1188,24 @@ and empty bars only; 7 sheets with the current text styles.
   the car's shots: Classic 305-369 pixels off by more than 24 levels, Sport 0-30, nothing missing
   from the pack. A 600-tick sweep sent over UDP, also with datagrams left out and junk added, ends
   in the same picture as the last frame alone. The layer logic was run against a fake `dmdt`.
-- **Only the car can show:** frame rate, whether `sb 0` takes the new list, pop-ups on top.
+- **Parked car run (2026-12-16):** works in `under` mode, `sb 0` takes the list. Demo sweep: about 44
+  drawn frames/s, 17 ms back to back, draw 2 ms. Live in P: rpm arrival to shown 7 ms (median),
+  about 31 drawn frames/s (one per new value; tele60 ticked at 33 ms below 4000 rpm). The jar's own
+  view: 0 frames/s, so the HMI is idle. The stock info bar and side tabs showed over the view.
+- **While driving, ttvlive up, iPhone unplugged: the whole MMI went down** (key-combo restart; `/tmp`
+  and with it every log lost). Cause not proven. Untested state in tele60: layer 60 in no list while
+  the CarPlay renderer kept its picture on, and the jar ran `dmdt` and a banner switch at the unplug.
+
+### tele61 (2026-12-16, not on the car yet)
+
+- The stock parts are hidden while ttvlive shows on the map: main nodes of EALManager's screens,
+  option-drawer-closed and selection-drawer-closed layers, and our turn panel's viewport node.
+  Pop-ups and opened drawers have their own layers and stay.
+- While the native view is wanted, `/tmp/tt-map-view` says 0 and `/tmp/mu1462-map-only` exists, so
+  renderer build 6 hides its picture as on the CarPlay tab (keeps decoding). A phone plugged in
+  meanwhile gets its renderer only after the native view ends.
+- An iPhone change with the native lists in place runs no `dmdt` and no banner switch; it is caught
+  up when the native view ends.
+- Tick 16 ms while anything changed in the last 0.5 s. Catch-up (`/tmp/tt-tele-catch`) stays off by
+  default; the kit has the user compare it.
+- `ttwatch.sh` prints the system log and our logs as they grow, for recording on the laptop.

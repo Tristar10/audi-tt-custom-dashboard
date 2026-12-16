@@ -53,6 +53,8 @@ final class TeleNat {
 
     private static final Object WAKE = new Object();
     private static boolean woken;
+    /** When the picture last changed. */
+    private static long changedAt;
     private static long statAt;
     private static int statSent;
     private static int statTicks;
@@ -87,6 +89,12 @@ final class TeleNat {
 
     static boolean running() {
         return asked != OFF;
+    }
+
+    /** Tick thread: something on the view changed in the last half second. */
+    static boolean moving() {
+        long d = System.currentTimeMillis() - changedAt;
+        return d >= 0L && d < 500L;
     }
 
     static boolean over() {
@@ -148,6 +156,9 @@ final class TeleNat {
             same = buf[i] == old[i];
         }
         statTicks++;
+        if (!same) {
+            changedAt = now;
+        }
         if (!same || now - sentAt >= 500L || now < sentAt) {
             send();
             sentAt = now;

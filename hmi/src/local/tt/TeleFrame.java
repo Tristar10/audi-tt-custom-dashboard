@@ -6,6 +6,8 @@ package local.tt;
  */
 final class TeleFrame {
     boolean show;
+    /** tele61: ttvlive shows the view below the HMI: hide the stock map screen's own bar and side tabs. */
+    boolean bare;
     /** tele49: when the board sample of the rpm in this frame arrived (0: none / demo). */
     long rxAt;
     /** tele31: only create the pictures' nodes, hidden; show nothing, render nothing. */
@@ -82,7 +84,7 @@ final class TeleFrame {
 
     /** Same picture as another frame (so nothing needs to be sent to the HMI thread). */
     boolean sameAs(TeleFrame o) {
-        if (o == null || o.show != show || o.key != key || o.count != count || o.probe != probe || o.theme != theme) {
+        if (o == null || o.show != show || o.bare != bare || o.key != key || o.count != count || o.probe != probe || o.theme != theme) {
             return false;
         }
         if (probe) {

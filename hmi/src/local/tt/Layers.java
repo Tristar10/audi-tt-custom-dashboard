@@ -48,6 +48,11 @@ public final class Layers implements Runnable {
     /** tele60: the native telemetry view's lists in place (TeleNat.OFF, UNDER, OVER, HOLD). */
     private static int nat;
     private static long natLeft;
+    /** tele61: the iPhone came or went while the native view was up: tell the banner code afterwards. */
+    private static boolean natPhone;
+    /** tele61: the CarPlay renderer (build 6) follows MAP_VIEW only while this file is there. */
+    private static final File MAP_ONLY = new File("/tmp/mu1462-map-only");
+    private static boolean mapOnlyOurs;
     private static long retryAt;
     private static int fails;
 
@@ -156,6 +161,18 @@ public final class Layers implements Runnable {
         } else {
             natLeft = 0;
         }
+        if (known && nat != TeleNat.OFF && natWant == nat) {
+            // tele61: plugging or unplugging the iPhone changes nothing in our lists: no dmdt call and
+            // no banner switch while its video output is being closed (2026-12-16: the whole unit went
+            // down on an unplug with ttvlive up). Caught up when the native view ends.
+            if (want != on) {
+                on = want;
+                natPhone = true;
+                RgdBus.note(want ? "layers: iPhone map came, native view keeps its lists"
+                    : "layers: iPhone map gone, native view keeps its lists");
+            }
+            return;
+        }
         if (known && want == on && natWant == nat) {
             return;
         }
@@ -176,7 +193,7 @@ public final class Layers implements Runnable {
             return;
         }
         fails = 0;
-        boolean phone = !known || want != on;
+        boolean phone = !known || want != on || (natPhone && natWant == TeleNat.OFF);
         known = true;
         if (natWant != nat) {
             nat = natWant;
@@ -188,6 +205,7 @@ public final class Layers implements Runnable {
         if (!phone) {
             return;
         }
+        natPhone = false;
         on = want;
         RgdBus.note(want ? "layers: carplay lists (10 = 16 60, 89 = 20 16 60)"
             : "layers: stock lists (10 = 16 19, 89 = 20 16 19)");
@@ -230,7 +248,16 @@ public final class Layers implements Runnable {
 
     /** v41: tell supervisor v5 whether a map view shows. */
     private static void mapView() {
-        int m = TtPanel.mapShowing() ? 1 : 0;
+        // tele61: while the native view has the map's place, layer 60 is in no list: let the CarPlay
+        // renderer switch its picture off, as it does on the CarPlay tab (it keeps decoding)
+        boolean cover = nat != TeleNat.OFF || TeleNat.wanted() != TeleNat.OFF;
+        int m = TtPanel.mapShowing() && !cover ? 1 : 0;
+        if (cover && !mapOnlyOurs && !MAP_ONLY.exists()) {
+            mapOnlyOurs = touch(MAP_ONLY);
+        } else if (!cover && mapOnlyOurs) {
+            MAP_ONLY.delete();
+            mapOnlyOurs = false;
+        }
         if (m == mapFlag) {
             return;
         }
@@ -239,6 +266,9 @@ public final class Layers implements Runnable {
             out = new java.io.FileOutputStream(MAP_VIEW);
             out.write(m == 1 ? "1\n".getBytes() : "0\n".getBytes());
             mapFlag = m;
+            if (cover && nat == TeleNat.OFF && ACTIVE.exists()) {
+                Thread.sleep(150L); // the renderer looks every 25 ms: picture off before the lists change
+            }
         } catch (Throwable ignored) {
         } finally {
             try {
@@ -247,6 +277,15 @@ public final class Layers implements Runnable {
                 }
             } catch (Throwable ignored) {
             }
+        }
+    }
+
+    private static boolean touch(File f) {
+        try {
+            new java.io.FileOutputStream(f).close();
+            return true;
+        } catch (Throwable t) {
+            return false;
         }
     }
 
