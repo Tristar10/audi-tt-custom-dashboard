@@ -1241,7 +1241,7 @@ and empty bars only; 7 sheets with the current text styles.
   dash: time limit, Ctrl-C, closed ssh, killed script, second start, ten fast on/offs, plain kill.
   One process, window opened once and never closed, nothing drawn while off. All 20 test pictures
   are the same as tele60's.
-- **Car result (2026-12-16):** eight stops in one MMI run (time limit, Ctrl-C, closed window, `off`),
+- **Car result (2026-12-16):** eight stops in one MMI run (by time limit and by hand),
   one ttvlive throughout, the jar took the lists back every time, no crash. The iPhone went away four
   times with the native view up, once with the CarPlay map on the cockpit before: the MMI stayed up.
   The unplug recording is empty, so no system log of it. Sleep and wake: no result yet.
