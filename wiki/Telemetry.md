@@ -1196,7 +1196,7 @@ and empty bars only; 7 sheets with the current text styles.
   and with it every log lost). Cause not proven. Untested state in tele60: layer 60 in no list while
   the CarPlay renderer kept its picture on, and the jar ran `dmdt` and a banner switch at the unplug.
 
-### Data arrives in step with the Wi-Fi beacon (2026-12-16, cause open)
+### Data arrives in step with the Wi-Fi beacon (2026-12-16, cause: Bluetooth on the board)
 
 - In both saved receive traces (5 and 9 December) the frames come in bunches with a period of
   **102.4 ms**, the Wi-Fi beacon interval, from OpenHaldex and the powertrain board alike (phase lock
@@ -1216,6 +1216,14 @@ and empty bars only; 7 sheets with the current text styles.
   A step = 3 s settling (A6 15 s) + 40 s. Car so far: v1.1.57 with ESP-NOW on; v1.1.59 turned it off.
   Kit bunch2 therefore records step `0` before flashing, and leaves out the iPhone unplug part
   (done with ttview3).
+
+- **Result (2026-12-16 evening, v1.1.60, the board's own round trips; no recording on the head unit):**
+  OpenHaldex's own Bluetooth makes the bunches. Average round trip, share under 15 ms: normal 28.8 ms,
+  45 %; advertising only 28.8, 45 %; one advert a second 29.2, 45 %; **silent 13.9, 84 %**; silent and
+  ESP-NOW 11.9, 94 %; normal again 28.2, 46 %. ESP-NOW is not the cause. The car began to move
+  during the run, but normal at the start and at the end agree. OpenHaldex owns the rpm channel, so
+  the view's rpm is affected directly. Not seen on the head unit yet; powertrain board not tested.
+  Steps 0 to 8 of kit bunch2 are no longer needed.
 
 ### tele61 (2026-12-16, on the car; the unplug test is still open)
 
