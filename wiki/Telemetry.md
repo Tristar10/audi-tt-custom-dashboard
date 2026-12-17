@@ -1363,3 +1363,12 @@ and empty bars only; 7 sheets with the current text styles.
 - Gaps of 6.1 and 12.6 s at the end, parked, as on the drive before (6.0 and 12.6 s).
 - The engine board's channel 60 arrives now.
 - Not shown by this log: wheel pop-up commands (none used), switching off and coming back.
+
+### Second drive on 2026-12-17 (tele64, OpenHaldex v1.1.65, engine board v0.1.36)
+- Wheel pop-up proven: PRESET FWD and PRESET STREET, each answered with result 0 within 20 ms.
+- 22 min: no receive gap of 500 ms or more from either board, about 750 datagrams per 10 s throughout.
+  47.0 pictures/s in, 46.9 drawn (99.8 %), 11 ms. `bt 0` all the time moving.
+- The MMI clock runs 13 h off; minutes and seconds match the Mac. The engine board's log reports dropouts at
+  16:46:56, 16:47:40 and 16:55:35 CST that this log does not show (asked both board sessions to check).
+- `ttvlive` lacks glyphs for some letters at sizes 13, 16, 24, 28, 32 and for "<" ">" ("not in the pack"): Haldex
+  corner and pop-up texts such as LINKED, STREET, FWD show gaps. Needs a fuller TTV1 pack.
