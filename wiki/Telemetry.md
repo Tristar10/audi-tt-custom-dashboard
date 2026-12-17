@@ -1210,6 +1210,12 @@ and empty bars only; 7 sheets with the current text styles.
 - **`gauges/headunit/ttbunch.sh`** (kit bunch1) records the parked test agreed with the OpenHaldex
   session: its test firmware steps through Bluetooth states by itself while the script records 30 s
   traces back to back, cut by the frames' seq numbers afterwards. PC-tested, not run in the car.
+- **Test firmware v1.1.60** (OpenHaldex session, built, not flashed): `scripts/radio_test.py run`,
+  `hold` or `stop`. Step limits for cutting: its `[TEST] BEGIN|END <step> ... seq= ms=` lines (after
+  BEGIN's seq up to and including END's); ch45 carries the step in full frames, settle time included.
+  A step = 3 s settling (A6 15 s) + 40 s. Car so far: v1.1.57 with ESP-NOW on; v1.1.59 turned it off.
+  Kit bunch2 therefore records step `0` before flashing, and leaves out the iPhone unplug part
+  (done with ttview3).
 
 ### tele61 (2026-12-16, on the car; the unplug test is still open)
 
