@@ -1260,7 +1260,7 @@ and empty bars only; 7 sheets with the current text styles.
 - **The 1.4-1.5 s freeze about 10 s into each run** is our own: `ttview.sh` asks for the head unit's
   picture then (`tt-shot`). To be taken out of normal runs.
 
-### tele62: the stock map rests behind the view (2026-12-16, PC-tested, not on the car yet)
+### tele62: the stock map rests behind the view (2026-12-16, car-tested: this was the lost frames)
 
 - **Why:** frames drop only while the car moves, with or without the iPhone. Layer 19 is in no list
   then, but that only hides the map: nothing in our jar ever told the navigation to stop drawing.
@@ -1271,11 +1271,28 @@ and empty bars only; 7 sheets with the current text styles.
   `hide` = `viewSetVisible(false)`, which stock `Context.showMap(false)` sends; `freeze` =
   `setFrameRateMode(0)`, the interface's "image frozen". Repeated every 2 s while the map tab shows,
   undone as soon as the native view is leaving, or at the next visit to the tab.
-- **Off unless asked for:** third word of `ttview.sh`: `auto`, `hide` or `freeze` (`/tmp/tt-map-rest`).
+- **Switch:** third word of `ttview.sh`: `hide` (default since ttview5), `keep`, `freeze` or `auto`
+  (`/tmp/tt-map-rest`; in the tele62 kit's ttview.sh nothing = keep).
   `auto` = 60 s each of keep, hide, keep, freeze. `/tmp/tt-map-rest.log`: every 5 s the seconds since
   ttvlive started (as in `ttvlive.log`), what is in force and the car's speed.
 - `ttview.sh` no longer asks for the picture that froze the view for 1.5 s.
 - **PC check:** 12 checks with a fake map service (tab changes, end on another tab, auto order,
-  everything undone at the end). Only the car can show whether the navigation obeys and whether the
-  frames come back.
+  everything undone at the end).
 - Catch-up (glide) stays off: the user saw the rpm lag behind the engine.
+- **Car, one `auto` drive (iPhone unplugged):** speed as the HMI reports it, transition blocks left out.
+
+  | Map | Speed | Frames drawn | Drawn/s | Swap p50 | rpm arrival to shown p50 |
+  |---|---|---|---|---|---|
+  | keep | 30-37 | 62 % | 18.3 | 37 ms | 65 ms |
+  | **hide** | 37-43 | **98 %** | 27.3 | 0 ms | 11 ms |
+  | keep | 28-49 | 51 % | 16.0 | 56 ms | 89 ms |
+  | freeze | 20-45 | 54 % | 16.2 | 60 ms | 89 ms |
+  | keep | 19-32 | 66 % | 19.5 | 48 ms | 78 ms |
+
+  The change came within one 5 s block of each switch to and from `hide`. So the hidden stock map was
+  taking the display side's time, and `viewSetVisible(false)` stops it. `setFrameRateMode(0)` does not
+  help. The map drew again after `hide` ended (the frames dropped again). One minute of `hide` so far;
+  not tested: with the iPhone connected, long drives.
+- **About 7 s of thin data inside the good minute:** OpenHaldex dropped off the Wi-Fi and came back
+  (gaps 4.5 and 2.5 s), and fewer rpm messages came in at the same time. Swaps stayed at 0 ms, so this is
+  the radio, not the drawing.
