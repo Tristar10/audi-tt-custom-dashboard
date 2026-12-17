@@ -1,8 +1,10 @@
 #!/bin/sh
-# ttview.sh (ttview5): the whole telemetry view drawn by ttvlive on layer 61, under the HMI layer.
+# ttview.sh (ttview6): the whole telemetry view drawn by ttvlive on layer 61, under the HMI layer.
 #   sh /mnt/app/root/tt/view/ttview.sh [SECONDS] [under|over|hold] [hide|keep|freeze|auto]
 #                                                                      default 120 s, 0 = until Ctrl-C
-#   sh /mnt/app/root/tt/view/ttview.sh off                             view off from another ssh window
+#   sh /mnt/app/root/tt/view/ttview.sh off | on                        fast view off / by itself again
+# From tele63 the jar starts ttvlive itself while telemetry is on (TeleAuto; /mnt/app/root/tt/tele-fast).
+# This script is then only for tests: it takes over, and after it ends the jar goes on by itself.
 # Needs ttvlive and car.ttv next to this script and the tele61 jar or later. The telemetry view has to be on.
 #   under  (default) the HMI's own pop-ups stay on top
 #   over   ttvlive on top of the HMI layer (as the rev strip overlay ran)
@@ -27,10 +29,20 @@ LOG=$T/ttvlive.log
 SEC=${1:-120}
 MODE=${2:-under}
 REST=${3:-hide}
-if test "$SEC" = off; then rm -f $GO; echo "ttview.sh: off, the jar takes the view back within about 5 s"; exit 0; fi
-case "$SEC" in *[!0-9]*) echo "ttview.sh [SECONDS|off] [under|over|hold] [hide|keep|freeze|auto]"; exit 2;; esac
-case "$REST" in hide|keep|freeze|auto) ;; *) echo "ttview.sh [SECONDS|off] [under|over|hold] [hide|keep|freeze|auto]"; exit 2;; esac
-case "$MODE" in under|over|hold) ;; *) echo "ttview.sh [SECONDS|off] [under|over|hold] [hide|keep|freeze|auto]"; exit 2;; esac
+if test "$SEC" = off; then
+    echo > $T/tt-fast-off
+    rm -f $GO
+    echo "ttview.sh: off until \"ttview.sh on\" or the next MMI start; the jar takes the view back within about 5 s"
+    exit 0
+fi
+if test "$SEC" = on; then
+    rm -f $T/tt-fast-off
+    test -f "$H/../tele-fast" && echo "ttview.sh: the jar starts the fast view while telemetry is on" || echo "ttview.sh: no $H/../tele-fast, so nothing starts by itself"
+    exit 0
+fi
+case "$SEC" in *[!0-9]*) echo "ttview.sh [SECONDS|off|on] [under|over|hold] [hide|keep|freeze|auto]"; exit 2;; esac
+case "$REST" in hide|keep|freeze|auto) ;; *) echo "ttview.sh [SECONDS|off|on] [under|over|hold] [hide|keep|freeze|auto]"; exit 2;; esac
+case "$MODE" in under|over|hold) ;; *) echo "ttview.sh [SECONDS|off|on] [under|over|hold] [hide|keep|freeze|auto]"; exit 2;; esac
 if test -f $T/tt-ovl-strip; then echo "ttview.sh: the rev strip overlay runs (ttovl.sh), stop it first"; exit 1; fi
 test -f "$H/car.ttv" || { echo "ttview.sh: no $H/car.ttv"; exit 1; }
 if pidin ar 2>/dev/null | grep '[t]tvlive -t' > /dev/null; then
@@ -54,7 +66,7 @@ if ! pidin ar 2>/dev/null | grep '[t]tvlive -p' > /dev/null; then
     "$B" -p "$H/car.ttv" -a /mnt/app/root/tt < /dev/null > /dev/null 2>&1 &
 fi
 ended=0
-case "$REST" in auto|hide|freeze) echo "$REST" > $T/tt-map-rest;; *) rm -f $T/tt-map-rest;; esac
+echo "$REST" > $T/tt-map-rest
 trap 'ended=1' INT TERM HUP
 echo "$SEC $MODE $$" > $GO
 n=0

@@ -15,10 +15,11 @@ import org.osgi.framework.ServiceReference;
  * replaced.
  *
  * /tmp/tt-map-rest (ttview.sh writes it, read every 2 s):
- *   hide    viewSetVisible(false), what the stock HMI does when the map tab is left
+ *   none or hide   viewSetVisible(false), what the stock HMI does when the map tab is left (tele63:
+ *           the default, it was the frames lost on the road)
  *   freeze  setFrameRateMode(0), "image frozen"
  *   auto    60 s each: nothing, hide, nothing, freeze, and again (one drive compares them)
- *   none or anything else: the map is left alone, as in tele61
+ *   keep or anything else: the map is left alone, as in tele61
  * The stock HMI switches its map on by itself when the map tab is entered, so the call is repeated
  * every 2 s while the tab shows. When the native view ends the map is switched on again, if need be at
  * the next visit to the tab. /tmp/tt-map-rest.log: a line every 5 s (seconds since ttvlive started, as
@@ -79,7 +80,7 @@ final class TeleMap {
     }
 
     static int wanted(String s, long ms) {
-        if (s.startsWith("hide")) {
+        if (s.length() == 0 || s.startsWith("hide")) {
             return HIDE;
         }
         if (s.startsWith("freeze")) {

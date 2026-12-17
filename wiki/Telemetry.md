@@ -1323,3 +1323,24 @@ and empty bars only; 7 sheets with the current text styles.
   sequence number missing.
 - The Haldex pop-up was not used: still no proof of its commands in the car.
 - Open: longer drives, the iPhone connected, starting without the laptop.
+
+### tele63: the fast view starts by itself (2026-12-16, PC-tested, not on the car yet)
+
+- **`TeleAuto`** (jar, once a second): with `/mnt/app/root/tt/tele-fast` there and telemetry on, it writes
+  the order `0 under jar` to `/tmp/tt-view-go` and starts ttvlive through `sh`, in the background.
+  Not before 30 s after the HMI's start and 5 s of telemetry: time to switch telemetry off with the wheel
+  if this should ever take the MMI down. At most two start tries, and none once ttvlive has run.
+- Everything else is as with `ttview.sh`. If ttvlive does not come or goes, the jar draws the view itself.
+  The order stays while telemetry is off; ttvlive then shows nothing and the stock lists are back.
+- `TeleMap`: no `/tmp/tt-map-rest` now means `hide`; `ttview.sh ... keep` writes the word `keep`.
+- **ttvlive:** closes inherited files and sockets first (an HMI restart needs the jar's ports free), sets
+  priority 10 and logs the user and the priority it came with. When swaps fail for 5 s (display taken
+  away, perhaps standby) it hands the view back to the jar, tries twice a second, and takes over
+  again once one works.
+- **ttview.sh (ttview6):** `off` = until `on` or the next MMI start; other calls are for tests and the jar goes
+  on by itself about 8 s after they end.
+- **`fast.sh install | undo`** in the kit checks the hashes, copies beside the old file and swaps it.
+- **PC check** (the real `TeleAuto` class, the real script, fake display libraries): start, off, on, by hand
+  and back, failing swaps, killed program: one process, one window, never closed.
+- **Only the car can show:** whether the HMI may start it (its user and priority), standby and waking up
+  with the view on, and the iPhone together with the stock map off.

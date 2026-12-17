@@ -34,7 +34,7 @@ public final class Layers implements Runnable {
     /** v41: since when the CarPlay tab holds the CarPlay lists (at most 30 s). */
     private static long tabSince;
     private static final String DMDT = "/eso/bin/apps/dmdt";
-    private static final String[] ENV = {
+    static final String[] ENV = {
         "LD_LIBRARY_PATH=/eso/lib:/mnt/app/root/lib-target:/mnt/app/usr/lib:/mnt/app/armle/lib:/mnt/app/armle/lib/dll:/mnt/app/armle/usr/lib",
         "IPL_CONFIG_DIR=/etc/eso/production",
     };
@@ -98,6 +98,7 @@ public final class Layers implements Runnable {
                 TtPanel.poll();
                 TeleMap.tick(nat != TeleNat.OFF && TeleNat.wanted() != TeleNat.OFF); // tele62
                 if (n % 5 == 0) {
+                    TeleAuto.tick(); // tele63
                     Card.tick();
                     AutoZoom.tick();
                     ZoomGate.tick();

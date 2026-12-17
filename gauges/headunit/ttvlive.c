@@ -48,6 +48,7 @@
 #include <dlfcn.h>
 #include <fcntl.h>
 #include <netinet/in.h>
+#include <sched.h>
 #include <signal.h>
 #include <stdarg.h>
 #include <sys/select.h>
@@ -1091,9 +1092,20 @@ static int read_order(const char *name, char *line, int size, int *secs, char *m
     return ok ? 1 : -1;
 }
 
+static int was_prio;
+
 /* Keeps ssh's Ctrl-C and hang-ups away from us, and from the threads the display libraries start. */
 static void detach(void) {
     sigset_t s;
+    int fd;
+    /* the jar may be our parent: keep none of its sockets, its ports must be free when the HMI restarts */
+    for (fd = 3; fd < 1024; fd++) {
+        close(fd);
+    }
+#ifdef __QNX__
+    was_prio = getprio(0);
+    setprio(0, 10); /* what an ssh shell has, whoever starts us */
+#endif
     sigemptyset(&s);
     sigaddset(&s, SIGINT);
     sigaddset(&s, SIGTERM);
@@ -1123,8 +1135,8 @@ int main(int argc, char **argv) {
     EGLContext ctx;
     NativeWindowType native = NULL;
     void *kdwin = NULL;
-    long long start, last = 0, report = 0, flag_at = 0, look = 0, leave = 0;
-    int ni = 0, nd = 0, na = 0, drawn = 0, total = 0, prev = 0, blank = 1, count = 0, seen = 0;
+    long long start, last = 0, report = 0, flag_at = 0, look = 0, leave = 0, bad_at = 0;
+    int ni = 0, nd = 0, na = 0, drawn = 0, total = 0, prev = 0, blank = 1, count = 0, seen = 0, paused = 0;
     for (i = 1; i + 1 < argc; i += 2) {
         const char *o = argv[i], *v = argv[i + 1];
         if (!strcmp(o, "-d")) did = atoi(v);
@@ -1142,10 +1154,10 @@ int main(int argc, char **argv) {
         fprintf(stderr, "usage: ttvlive [-d ID] [-W W] [-H H] [-l LOG] [-p PACK] [-a ARTDIR] [-u PORT] [-F FILE] [-G FILE]\n");
         return 2;
     }
+    detach();
     if (strcmp(logname, "-")) {
         logfp = fopen(logname, "a");
     }
-    detach();
     if (loadpack(pack) != 0) {
         say("ttvlive: %s missing or not a TTV1 pack\n", pack);
         return 1;
@@ -1198,6 +1210,7 @@ int main(int argc, char **argv) {
     if (eglSwapInterval) {
         eglSwapInterval(dpy, 1);
     }
+    say("ttvlive: user %d, priority %d\n", (int) getuid(), was_prio);
     start = mono_us();
     gl_setup();
     if (make_textures() != 0) {
@@ -1228,6 +1241,7 @@ int main(int argc, char **argv) {
                 report = now + 5000000LL;
                 ni = nd = na = drawn = 0;
                 seen = feed_n;
+                paused = 0;
                 if (fresh) {
                     put_flag(flag, mode);
                     flag_at = now + 1000000LL;
@@ -1239,6 +1253,7 @@ int main(int argc, char **argv) {
                     unlink(go);
                 }
                 unlink(flag);
+                paused = 0;
                 order[0] = 0;
                 active = 0;
                 leave = now + 3000000LL;
@@ -1254,7 +1269,7 @@ int main(int argc, char **argv) {
             usleep(200000);
             continue;
         }
-        if (active && now >= flag_at) {
+        if (active && !paused && now >= flag_at) {
             utime(flag, NULL);
             flag_at = now + 1000000LL;
         }
@@ -1267,7 +1282,10 @@ int main(int argc, char **argv) {
         if (leave && hidden) {
             news = 0; /* the last picture stays until the jar's own view is up */
         }
-        if (!news || (hidden && blank)) {
+        if (paused) {
+            usleep(500000); /* one try every half second */
+        }
+        if (!paused && (!news || (hidden && blank))) {
             prev = 0;
             feed_wait(50);
         } else {
@@ -1280,7 +1298,22 @@ int main(int argc, char **argv) {
                 blank = 0;
             }
             t1 = mono_us();
-            eglSwapBuffers(dpy, surf);
+            if (eglSwapBuffers(dpy, surf)) {
+                if (paused) {
+                    say("ttvlive: swaps work again\n");
+                    put_flag(flag, mode);
+                }
+                bad_at = 0;
+                paused = 0;
+            } else if (!bad_at) {
+                bad_at = mono_us();
+                say("ttvlive: swap failed (error 0x%x)\n", eglGetError());
+            } else if (active && !paused && mono_us() - bad_at > 5000000LL) {
+                /* the display took our picture away: the jar draws until a swap works again */
+                say("ttvlive: no swap for 5 s, the jar takes the view back\n");
+                unlink(flag);
+                paused = 1;
+            }
             t2 = mono_us();
             if (nd < STATS) {
                 drw[nd] = (int) (t1 - t0);
