@@ -1321,6 +1321,8 @@ and empty bars only; 7 sheets with the current text styles.
 - No receive gap of 500 ms or more while driving; 75 messages a second in all from both boards, every 10 s
   window. The two gaps in the log (6 and 12.6 s) are after the engine was off, both boards at once, no
   sequence number missing.
+- OpenHaldex ran v1.1.60 with `TEST HOLD` (Bluetooth held silent by hand). Without the hold, or v1.1.61 or
+  later (silent by itself while moving), the data is bunched again.
 - The Haldex pop-up was not used: still no proof of its commands in the car.
 - Open: longer drives, the iPhone connected, starting without the laptop.
 
