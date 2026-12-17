@@ -1310,3 +1310,16 @@ and empty bars only; 7 sheets with the current text styles.
 - **About 7 s of thin data inside the good minute:** OpenHaldex dropped off the Wi-Fi and came back
   (gaps 4.5 and 2.5 s), and fewer rpm messages came in at the same time. Swaps stayed at 0 ms, so this is
   the radio, not the drawing.
+
+### Stock map off and OpenHaldex Bluetooth silent: smooth on the road (2026-12-16, car)
+
+- User: "ultra smooth". `ttview.sh 0 under hide`, iPhone unplugged, catch-up off, about 3 minutes of
+  driving with short stops.
+- While driving (70-160 s in `ttvlive.log`): 48.7 pictures a second came in and 47.6 were drawn (98 %),
+  rpm arrival to shown p50 13 ms. The tele62 drive with the map off but Bluetooth on had 27.8 in and 27.3 drawn;
+  with the map on 16-20 drawn. After 165 s another layout was up, with fewer changes: 34 a second.
+- No receive gap of 500 ms or more while driving; 75 messages a second in all from both boards, every 10 s
+  window. The two gaps in the log (6 and 12.6 s) are after the engine was off, both boards at once, no
+  sequence number missing.
+- The Haldex pop-up was not used: still no proof of its commands in the car.
+- Open: longer drives, the iPhone connected, starting without the laptop.
