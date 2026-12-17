@@ -1351,3 +1351,15 @@ and empty bars only; 7 sheets with the current text styles.
   vehicle lines stop after 600, about 10 minutes, so a long drive had no speed in the log.
 - `/tmp/tt-rgd.log` was 466 KB on the car although it should be renamed at 256 KB, so the renaming seems not
   to work there. Nothing was lost; at about 200 KB an hour it keeps growing until the MMI restarts.
+
+### tele64 in the car (2026-12-17): confirmed
+- The HMI started `ttvlive` by itself 42 s after its own start (user 0, priority 11) and it ran for 21 minutes,
+  with the iPhone plugged in and out twice. User: smooth, also with CarPlay on.
+- In the 5 s windows with 40 or more pictures/s in: 45.8 in and 45.4 drawn per s (99 %), 13 ms from arrival to shown.
+  The smooth drive with `TEST HOLD` had 48.7 / 47.6 and 13 ms.
+- `bt 0` while moving after the start, about 46/s; `bt 1` parked, about 26/s. So the board's own silence works.
+- One dropout in motion: nothing from OpenHaldex for 39.1 s as the car set off (board up 783.7 -> 822.9 s, so no
+  restart; its seq rose by only 27). The engine board kept sending. After it, 12 minutes without a gap of 500 ms or more.
+- Gaps of 6.1 and 12.6 s at the end, parked, as on the drive before (6.0 and 12.6 s).
+- The engine board's channel 60 arrives now.
+- Not shown by this log: wheel pop-up commands (none used), switching off and coming back.
