@@ -177,7 +177,7 @@ final class TeleNat {
             if (statAt != 0L && statTicks > 0) {
                 RgdBus.note(new StringBuffer("tele nat: ").append(statSent).append(" frames sent of ").append(statTicks)
                     .append(" ticks in ").append(now - statAt).append(" ms, ").append(oldLen).append(" bytes, tick to sent avg ")
-                    .append(statMs / statTicks).append(" ms, own view ").append(shows() ? "hidden" : "drawn").toString());
+                    .append(statMs / statTicks).append(" ms, own view ").append(shows() ? "hidden" : "drawn").append(TeleLink.state()).toString());
             }
             statAt = now;
             statSent = 0;

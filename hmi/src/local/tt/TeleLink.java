@@ -396,7 +396,7 @@ final class TeleLink implements Runnable {
                     .append(sl == 0 ? "OpenHaldex" : "powertrain").append(", seq ").append(seqBefore).append(" -> ")
                     .append(seq).append(", board up ").append(upBefore / 1000).append('.')
                     .append(pad3(Math.abs(upBefore % 1000))).append(" s -> ").append(upAfter / 1000).append('.')
-                    .append(pad3(Math.abs(upAfter % 1000))).append(" s").toString());
+                    .append(pad3(Math.abs(upAfter % 1000))).append(" s").append(state()).toString());
             }
             if (joined >= 0) {
                 RgdBus.note(new StringBuffer("tele sender ").append(joined == 0 ? "OpenHaldex" : "powertrain")
@@ -585,6 +585,18 @@ final class TeleLink implements Runnable {
     private static String pad3(int v) {
         String t = Integer.toString(v);
         return v < 10 ? "00".concat(t) : v < 100 ? "0".concat(t) : t;
+    }
+
+    /**
+     * tele64, for the log lines: the car's speed and OpenHaldex's Bluetooth (its channel 46: 1 on, 0
+     * silent while driving, - not sent). With Bluetooth on its data comes in bunches, about 25 pictures/s.
+     */
+    static String state() {
+        String bt;
+        synchronized (LOCK) {
+            bt = AT[0][46] == 0L ? "-" : VAL[0][46] == 0 ? "0" : "1";
+        }
+        return ", speed ".concat(TeleVehicle.speed()).concat(", bt ").concat(bt);
     }
 
     /** tele49: when the owner board's latest sample of a channel arrived (0 never). */

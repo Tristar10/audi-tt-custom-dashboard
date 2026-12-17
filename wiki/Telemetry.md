@@ -1346,3 +1346,8 @@ and empty bars only; 7 sheets with the current text styles.
   and back, failing swaps, killed program: one process, one window, never closed.
 - **Only the car can show:** whether the HMI may start it (its user and priority), standby and waking up
   with the view on, and the iPhone together with the stock map off.
+- **tele64** = tele63 plus ", speed N, bt N" at the end of each 10 s `tele nat` line and each `tele rx gap` line:
+  the car's speed, and OpenHaldex's channel 46 (Bluetooth 1 on, 0 silent, - not sent). The once-a-second
+  vehicle lines stop after 600, about 10 minutes, so a long drive had no speed in the log.
+- `/tmp/tt-rgd.log` was 466 KB on the car although it should be renamed at 256 KB, so the renaming seems not
+  to work there. Nothing was lost; at about 200 KB an hour it keeps growing until the MMI restarts.
