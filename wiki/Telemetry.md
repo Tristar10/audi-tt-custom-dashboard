@@ -758,6 +758,17 @@ and the blink only toggles which is visible. Also (user-approved, same look apar
 <a href="images/telemetry/2026-12-04-tele44-speed-2026-12-03-4.jpg"><img src="images/telemetry/2026-12-04-tele44-speed-2026-12-03-4.jpg" width="32%"></a>
 </p>
 
+**Videos** (2026-12-04, the tele44 kit on the car):
+
+<p>
+<img src="videos/2026-12-04-drive-1.webp" width="49%" alt="Parked, demo rpm sweep: shift lights, colour build-up and flash">
+<img src="videos/2026-12-04-drive-2.webp" width="49%" alt="Parked, live data at idle">
+</p>
+
+Left: parked, demo rev sweep through the shift lights. Right: parked, live data at idle.
+Silent clips; with sound: [video 1](videos/2026-12-04-drive-1.mp4), [video 2](videos/2026-12-04-drive-2.mp4).
+
+
 ### tele41-43 (2026-12-03)
 
 - tele41: smoothing (glide) on by default; `tt.sh tele glide off|boot-off` writes

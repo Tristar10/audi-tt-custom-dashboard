@@ -32,6 +32,16 @@ Simulator renders of the head unit's picture, made by the same drawing code the 
 PC build) from layouts the jar produced. On the car the cluster draws its own round dials and top/bottom
 bars over this picture.
 
+**On the car** (2026-12-04, tele44, filmed on the phone):
+
+<p>
+<img src="wiki/videos/2026-12-04-drive-1.webp" width="49%" alt="Parked, demo rpm sweep: shift lights, colour build-up and flash">
+<img src="wiki/videos/2026-12-04-drive-2.webp" width="49%" alt="Parked, live data at idle">
+</p>
+
+Left: parked, demo rev sweep through the shift lights. Right: parked, live data at idle.
+Silent clips; with sound: [video 1](wiki/videos/2026-12-04-drive-1.mp4), [video 2](wiki/videos/2026-12-04-drive-2.mp4).
+
 **Classic view:** rev strip with shift lights, gear, boost, throttle, brake and five temperatures.
 
 ![Classic view, shift lights coming on at 5800 rpm](docs/screens/classic-live.png)
@@ -61,7 +71,8 @@ bars over this picture.
 
 - **Read it in a glance:** gear, rpm and the shift point are the biggest things, in the middle; colour
   carries the meaning (white, amber, red past the shift point).
-- **Hear it, don't look:** a shift buzzer, armed only in Dynamic with Tiptronic.
+- **Hear it, don't look:** a shift buzzer straight into the head unit's audio channel, started early
+  by the sound's own delay.
 - **Control without a phone:** Haldex presets, mode and lock from the steering wheel.
 - **Respect the stock cockpit:** clear of the stock dials, the car's own warnings stay on top, the stock
   map rests behind and comes back at once, new things float on top.
@@ -138,7 +149,7 @@ car results. **Structural** marks a change in how the system is built, not only 
 | 2026-11-25 | [tele25/26: clip guides, launch](wiki/Telemetry.md#tele25) | Layout fitted to what the cluster leaves visible; [launch banner](wiki/Telemetry.md#tele26). |
 | 2026-12-01 | [tele37: power page](wiki/Telemetry.md#tele37-engine-power-page-2026-12-01) | Live power and torque against rpm, like a dyno sheet. |
 | 2026-12-02 | [tele39: shift sound](wiki/Telemetry.md#tele39-shift-sound-2026-12-02) | **Shift buzzer:** my own sound played by the head unit while the lights are red. |
-| 2026-12-03 | [tele40: lights and buzzer points](wiki/Telemetry.md#tele40-lights-from-5000-shift-sound-at-6200-drive-select-2026-12-03) | Shift lights from 5000 rpm, buzzer at 6200, armed only in Dynamic + Tiptronic. |
+| 2026-12-03 | [tele40: lights and buzzer points](wiki/Telemetry.md#tele40-lights-from-5000-shift-sound-at-6200-drive-select-2026-12-03) | Shift lights from 5000 rpm, buzzer at 6200 (this ringtone version was armed only in Dynamic + Tiptronic). |
 | 2026-12-04 | [tele47: one owner per channel](wiki/Telemetry.md#tele47-one-owner-board-per-channel-2026-12-04) | **Structural:** a second board (powertrain) sends the fast engine data; each value has one sender. |
 | 2026-12-05 | [tele55: direct sound](wiki/Telemetry.md#tele55-lead-time-and-the-direct-ann2-sound-2026-12-05) | **Structural:** the buzzer goes straight to an NVIDIA audio channel, no audio manager, much less delay. |
 | 2026-12-05 | [Native overlay](wiki/Telemetry.md#native-overlay-step-1-ttovl-2026-12-05) | **Structural:** a native C program draws on its own display window; first the [rev strip](wiki/Telemetry.md#tele57--ovl2-the-rev-strip-on-the-native-overlay-2026-12-06). |

@@ -21,7 +21,9 @@ biggest and in the middle: **gear, rpm and the shift point**.
 The **shift buzzer** says "shift now" without taking the eyes off the road
 ([tele39](Telemetry.md#tele39-shift-sound-2026-12-02)).
 
-- It is armed only in Dynamic with Tiptronic, so it never sounds in daily driving.
+- It plays straight into the head unit's audio channel whenever the boards are linked, in any drive
+  mode. (The first version, through the ringtone player, was armed only in Dynamic with Tiptronic,
+  because it had to hold an audio connection open.)
 - It starts early by the measured delay of the sound path, so it is heard at the shift point, not at
   the limiter ([tele55](Telemetry.md#tele55-lead-time-and-the-direct-ann2-sound-2026-12-05)).
 
