@@ -8,6 +8,37 @@ Target: **MHI2_US_AU43x_P5180 / MU1462**, Nvidia Tegra MHI2, QNX 6.5. Built and 
 > **Works on one car.** It modifies the head unit's software. Do not install it on other firmware.
 > You need root SSH access, a parked car and stable power.
 
+## Screens
+
+Simulator renders of the head unit's picture, made by the same drawing code the car runs (`ttview.c`,
+PC build) from layouts the jar produced. On the car the cluster draws its own round dials and top/bottom
+bars over this picture.
+
+**Classic view:** rev strip with shift lights, gear, boost, throttle, brake and five temperatures.
+
+![Classic view, shift lights coming on at 5800 rpm](docs/screens/classic-live.png)
+![Classic view past the shift point: everything flashes red](docs/screens/classic-shift.png)
+
+**Haldex page:** front/rear split, lock and target, steering angle, clutch temperature.
+
+![Classic view, Haldex page](docs/screens/classic-haldex.png)
+
+**Launch:** shown while the OpenHaldex launch preset is active; it floats on top of the live page.
+
+![Classic view, launch armed](docs/screens/classic-launch.png)
+
+**Power page:** power and torque against rpm, with the peaks (estimated from the car's own data).
+
+![Classic view, power page](docs/screens/classic-power.png)
+
+**Sport view:** a narrower panel beside the cluster's large centre dial.
+
+<p>
+<img src="docs/screens/sport-live.png" width="32%" alt="Sport view, live page">
+<img src="docs/screens/sport-shift.png" width="32%" alt="Sport view past the shift point">
+<img src="docs/screens/sport-haldex.png" width="32%" alt="Sport view, Haldex page">
+</p>
+
 ## How it works
 
 - **The boards:** OpenHaldex (Haldex controller) and a powertrain board read the car's CAN data and send it
