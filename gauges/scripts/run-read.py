@@ -8,7 +8,7 @@ Reads what is there and skips the rest:
                      frames with HMI queue wait, job time and rpm age; the stock HMI queue samples
                      (most frequent event names)
   tt-diag.txt        audio-channel test (nvaudio_play per channel) and layer test (dmdt gd, dmminimal)
-  tt-rgd.log(.1)     shift sound, quiet-start sound, HMI rest pause and rxlog lines
+  tt-dash.log(.1)     shift sound, quiet-start sound, HMI rest pause and rxlog lines
 """
 import os
 import re
@@ -112,7 +112,7 @@ def main(d):
         rxlog(p("tt-tele-rxlog.txt"))
     if os.path.exists(p("tt-diag.txt")):
         diag(p("tt-diag.txt"))
-    logs = [p(n) for n in ("tt-rgd.log.1", "tt-rgd.log") if os.path.exists(p(n))]
+    logs = [p(n) for n in ("tt-dash.log.1", "tt-dash.log") if os.path.exists(p(n))]
     if logs:
         rgd(logs)
 

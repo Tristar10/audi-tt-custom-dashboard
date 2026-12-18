@@ -86,7 +86,7 @@ if shot ${F}selftest.png; then
     echo "ttref: screenshot works ($(ls -l ${F}selftest.png | awk '{print $5}') bytes)"
 else
     echo "ttref: the head unit wrote no screenshot in 20 s. Its log says:"
-    grep "tt shot" /tmp/tt-rgd.log | tail -3
+    grep "tt shot" /tmp/tt-dash.log | tail -3
     echo "PNG files in /tmp:"
     ls -l /tmp/*.png /tmp/tt-ref/*.png 2>/dev/null | tail -5
     echo "Stopped. Send me this screen."

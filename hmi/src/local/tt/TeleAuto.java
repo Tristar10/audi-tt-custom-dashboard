@@ -51,7 +51,7 @@ final class TeleAuto {
         if (!WANT.exists() || NOT_NOW.exists()) {
             if (ours) {
                 GO.delete();
-                RgdBus.note("tele fast: switched off");
+                TeleLog.note("tele fast: switched off");
             }
             goneAt = 0L;
             return;
@@ -93,7 +93,7 @@ final class TeleAuto {
         if (came) {
             if (!told && t - orderAt > 15000L) {
                 told = true;
-                RgdBus.note("tele fast: ttvlive is gone, this view draws itself until the MMI restarts");
+                TeleLog.note("tele fast: ttvlive is gone, this view draws itself until the MMI restarts");
             }
             return;
         }
@@ -104,7 +104,7 @@ final class TeleAuto {
         if (starts >= 2 || !BIN.exists() || !PACK.exists()) {
             if (!told) {
                 told = true;
-                RgdBus.note(new StringBuffer("tele fast: ttvlive does not come (").append(starts)
+                TeleLog.note(new StringBuffer("tele fast: ttvlive does not come (").append(starts)
                     .append(" starts), this view draws itself").toString());
             }
             return;
@@ -119,10 +119,10 @@ final class TeleAuto {
         try {
             Runtime.getRuntime().exec(new String[] {"/bin/sh", "-c", new StringBuffer(BIN.getPath())
                 .append(" -p ").append(PACK.getPath()).append(" -a /mnt/app/root/tt < /dev/null > /dev/null 2>&1 &")
-                .toString()}, Layers.ENV);
-            RgdBus.note("tele fast: starting ttvlive");
+                .toString()}, TeleLayers.ENV);
+            TeleLog.note("tele fast: starting ttvlive");
         } catch (Throwable e) {
-            RgdBus.note(new StringBuffer("tele fast: start failed ").append(String.valueOf(e)).toString());
+            TeleLog.note(new StringBuffer("tele fast: start failed ").append(String.valueOf(e)).toString());
         }
     }
 

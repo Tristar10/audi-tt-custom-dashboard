@@ -80,7 +80,7 @@ final class TeleDrive implements DSICarDrivingCharacteristicsListener {
             tries++;
         }
         try {
-            EALManager m = TtPanel.ealManager();
+            EALManager m = TeleBoot.ealManager();
             BundleContext bc = m == null ? null : m.getTerminal().getFramework().getBundleCxt();
             if (bc == null) {
                 return;
@@ -89,7 +89,7 @@ final class TeleDrive implements DSICarDrivingCharacteristicsListener {
             Object o = r == null ? null : bc.getService(r);
             if (!(o instanceof DSICarDrivingCharacteristics)) {
                 if (tries == 1 || tries == 24) {
-                    RgdBus.note("tele drive select: DSI service not found yet");
+                    TeleLog.note("tele drive select: DSI service not found yet");
                 }
                 return;
             }
@@ -111,29 +111,29 @@ final class TeleDrive implements DSICarDrivingCharacteristicsListener {
             synchronized (LOCK) {
                 dsi = d;
             }
-            RgdBus.note("tele drive select: subscribed to the active profile");
+            TeleLog.note("tele drive select: subscribed to the active profile");
         } catch (Throwable e) {
-            RgdBus.note(new StringBuffer("tele drive select: subscribe failed ").append(String.valueOf(e)).toString());
+            TeleLog.note(new StringBuffer("tele drive select: subscribe failed ").append(String.valueOf(e)).toString());
         }
     }
 
     public void updateCharismaActiveProfile(int p, int valid) {
         int old = profile;
         if (valid != 1) { // ATTRVALIDFLAG_VALID
-            RgdBus.note(new StringBuffer("tele drive select: profile ").append(p).append(" not valid (flag ").append(valid)
+            TeleLog.note(new StringBuffer("tele drive select: profile ").append(p).append(" not valid (flag ").append(valid)
                 .append(")").toString());
             profile = -1;
             return;
         }
         profile = p;
         if (p != old) {
-            RgdBus.note(new StringBuffer("tele drive select: ").append(name(p)).append(" (profile ").append(p).append(")")
+            TeleLog.note(new StringBuffer("tele drive select: ").append(name(p)).append(" (profile ").append(p).append(")")
                 .toString());
         }
     }
 
     public void asyncException(int code, String msg, int rt) {
-        RgdBus.note(new StringBuffer("tele drive select: async exception ").append(code).append(' ').append(msg).toString());
+        TeleLog.note(new StringBuffer("tele drive select: async exception ").append(code).append(' ').append(msg).toString());
     }
 
     public void updateSuspensionControlViewOptions(org.dsi.ifc.cardrivingcharacteristics.SuspensionControlViewOptions a0, int a1) {

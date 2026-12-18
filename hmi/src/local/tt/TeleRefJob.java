@@ -90,7 +90,7 @@ final class TeleRefJob implements Runnable {
         long ms = System.currentTimeMillis() - t0;
         o.append("# ").append(calls).append(" calls, ").append(ms).append(" ms\n");
         TeleRef.write("metrics.txt", o);
-        RgdBus.note(new StringBuffer("tele ref: metrics.txt, ").append(calls).append(" widths in ").append(ms).append(" ms")
+        TeleLog.note(new StringBuffer("tele ref: metrics.txt, ").append(calls).append(" widths in ").append(ms).append(" ms")
             .toString());
     }
 

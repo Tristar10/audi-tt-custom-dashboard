@@ -128,7 +128,7 @@ final class TeleBeep implements WavePlayerListener {
             synchronized (LOCK) {
                 naviPhase = next;
             }
-            RgdBus.note(new StringBuffer("tele beep ").append(w).append(": ").append(msg).append(" after ").append(dt)
+            TeleLog.note(new StringBuffer("tele beep ").append(w).append(": ").append(msg).append(" after ").append(dt)
                 .append(" ms").toString());
         }
     }
@@ -153,7 +153,7 @@ final class TeleBeep implements WavePlayerListener {
                 return wantRing ? ring : system;
             }
         }
-        EALManager m = TtPanel.ealManager();
+        EALManager m = TeleBoot.ealManager();
         if (m == null) {
             return null;
         }
@@ -176,12 +176,12 @@ final class TeleBeep implements WavePlayerListener {
     }
 
     public void state(int s) {
-        RgdBus.note(new StringBuffer("tele beep ").append(what).append(": ").append(name(s)).append(" after ")
+        TeleLog.note(new StringBuffer("tele beep ").append(what).append(": ").append(name(s)).append(" after ")
             .append(System.currentTimeMillis() - t0).append(" ms").toString());
     }
 
     public void playToneInfo(int info) {
-        RgdBus.note(new StringBuffer("tele beep ").append(what).append(": tone info ").append(info).append(" after ")
+        TeleLog.note(new StringBuffer("tele beep ").append(what).append(": tone info ").append(info).append(" after ")
             .append(System.currentTimeMillis() - t0).append(" ms").toString());
     }
 

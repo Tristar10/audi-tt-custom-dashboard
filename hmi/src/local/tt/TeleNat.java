@@ -77,7 +77,7 @@ final class TeleNat {
         }
         if (a != asked) {
             asked = a;
-            RgdBus.note(a == OFF ? "tele nat: ttvlive is gone, this view draws itself again"
+            TeleLog.note(a == OFF ? "tele nat: ttvlive is gone, this view draws itself again"
                 : a == OVER ? "tele nat: ttvlive runs, over the HMI layer" : a == HOLD
                     ? "tele nat: ttvlive runs, under the HMI layer, list 905 held" : "tele nat: ttvlive runs, under the HMI layer");
         }
@@ -175,7 +175,7 @@ final class TeleNat {
         statMs += System.currentTimeMillis() - now;
         if (now - statAt >= 10000L || now < statAt) {
             if (statAt != 0L && statTicks > 0) {
-                RgdBus.note(new StringBuffer("tele nat: ").append(statSent).append(" frames sent of ").append(statTicks)
+                TeleLog.note(new StringBuffer("tele nat: ").append(statSent).append(" frames sent of ").append(statTicks)
                     .append(" ticks in ").append(now - statAt).append(" ms, ").append(oldLen).append(" bytes, tick to sent avg ")
                     .append(statMs / statTicks).append(" ms, own view ").append(shows() ? "hidden" : "drawn").append(TeleLink.state()).toString());
             }
@@ -307,7 +307,7 @@ final class TeleNat {
         } catch (Throwable t) {
             // nobody listening is fine (UDP); a broken socket is made again, a few times at most
             if (fails++ < 3) {
-                RgdBus.note(new StringBuffer("tele nat send: ").append(String.valueOf(t)).toString());
+                TeleLog.note(new StringBuffer("tele nat send: ").append(String.valueOf(t)).toString());
             }
             try {
                 if (sock != null) {

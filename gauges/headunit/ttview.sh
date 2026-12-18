@@ -92,5 +92,5 @@ rm -f $GO
 echo "ttview.sh: stopping, wait 6 s"
 sleep 6
 more
-grep "tele nat\|layers:\|tele map" $T/tt-rgd.log 2>/dev/null | tail -6
+grep "tele nat\|layers:\|tele map" $T/tt-dash.log 2>/dev/null | tail -6
 echo "ttview.sh: done"

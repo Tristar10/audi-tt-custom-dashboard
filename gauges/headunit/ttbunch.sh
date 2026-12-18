@@ -86,7 +86,7 @@ case "${1:-}" in
         say "ttbunch: steps 1-6 recorded"
         ;;
     save)
-        for f in tt-rgd.log ttvlive.log mu1438-cluster-runtime.log mu1462-supervisor.log; do
+        for f in tt-dash.log ttvlive.log mu1438-cluster-runtime.log mu1462-supervisor.log; do
             test -f $T/$f && cp $T/$f $T/tt-bunch-$f
         done
         ls -l $T/tt-bunch-*

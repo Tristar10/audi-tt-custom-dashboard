@@ -83,7 +83,7 @@ final class TeleOvl {
             } catch (Throwable t) {
                 // nobody listening is fine (UDP); a broken socket is made again, a few times at most
                 if (fails++ < 3) {
-                    RgdBus.note(new StringBuffer("tele ovl send: ").append(String.valueOf(t)).toString());
+                    TeleLog.note(new StringBuffer("tele ovl send: ").append(String.valueOf(t)).toString());
                 }
                 try {
                     if (sock != null) {

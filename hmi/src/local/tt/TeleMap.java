@@ -64,7 +64,7 @@ final class TeleMap {
             asked = l == null ? "" : l.trim();
         }
         int want = up ? wanted(asked, t - startAt) : KEEP;
-        boolean shows = TtPanel.mapShowing();
+        boolean shows = TeleBoot.mapShowing();
         if (shows && (want != now || (want != KEEP && (t - sentAt >= 2000L || t < sentAt)))) {
             if (apply(now, want, want != now)) {
                 now = want;
@@ -108,11 +108,11 @@ final class TeleMap {
                 m.setFrameRateMode(DSIMapViewerControl.FRAMERATEMODE_IMAGE_FROZEN);
             }
             if (note) {
-                RgdBus.note(new StringBuffer("tele map: ").append(NAME[from]).append(" -> ").append(NAME[to]).toString());
+                TeleLog.note(new StringBuffer("tele map: ").append(NAME[from]).append(" -> ").append(NAME[to]).toString());
             }
             return true;
         } catch (Throwable e) {
-            RgdBus.note(new StringBuffer("tele map: ").append(String.valueOf(e)).toString());
+            TeleLog.note(new StringBuffer("tele map: ").append(String.valueOf(e)).toString());
             map = null;
             return false;
         }
@@ -126,7 +126,7 @@ final class TeleMap {
         }
         nextTry = t + 5000L;
         tries++;
-        EALManager m = TtPanel.ealManager();
+        EALManager m = TeleBoot.ealManager();
         BundleContext bc = m == null ? null : m.getTerminal().getFramework().getBundleCxt();
         if (bc == null) {
             return null;
@@ -137,13 +137,13 @@ final class TeleMap {
                 Object o = bc.getService(rs[i]);
                 if (o instanceof DSIMapViewerControl) {
                     map = (DSIMapViewerControl) o;
-                    RgdBus.note("tele map: map viewer service found");
+                    TeleLog.note("tele map: map viewer service found");
                     return map;
                 }
             }
         }
         if (tries == 1 || tries == 24) {
-            RgdBus.note(new StringBuffer("tele map: no map viewer service 0 among ").append(rs == null ? 0 : rs.length).toString());
+            TeleLog.note(new StringBuffer("tele map: no map viewer service 0 among ").append(rs == null ? 0 : rs.length).toString());
         }
         return null;
     }

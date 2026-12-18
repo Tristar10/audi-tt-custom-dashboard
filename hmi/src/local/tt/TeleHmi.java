@@ -42,7 +42,7 @@ final class TeleHmi implements Runnable {
     }
 
     private static HMIService service() {
-        EALManager m = TtPanel.ealManager();
+        EALManager m = TeleBoot.ealManager();
         return m == null ? null : m.getTerminal().getFramework().getHMIService();
     }
 
@@ -56,7 +56,7 @@ final class TeleHmi implements Runnable {
             h.getEventDispatcher().postEvent(new RunnableEvent(new TeleHmi(kind, System.currentTimeMillis())));
             return true;
         } catch (Throwable t) {
-            RgdBus.note(new StringBuffer("tele hmi: post failed ").append(String.valueOf(t)).toString());
+            TeleLog.note(new StringBuffer("tele hmi: post failed ").append(String.valueOf(t)).toString());
             return false;
         }
     }
@@ -86,7 +86,7 @@ final class TeleHmi implements Runnable {
             long t0 = System.currentTimeMillis();
             if (kind == SLEEP_ON || kind == SLEEP_OFF) {
                 h.getEventDispatcher().setAdaptiveSleepingEnabled(kind == SLEEP_ON);
-                RgdBus.note(new StringBuffer("tele hmi sleep: adaptive sleeping ").append(kind == SLEEP_ON ? "on" : "off")
+                TeleLog.note(new StringBuffer("tele hmi sleep: adaptive sleeping ").append(kind == SLEEP_ON ? "on" : "off")
                     .append(" (waited ").append(t0 - postedAt).append(" ms in the HMI queue")
                     .append(Boolean.getBoolean("disableAdaptiveSleeping") ? "; NOTE: -DdisableAdaptiveSleeping blocks the switch"
                         : "").append(")").toString());
@@ -125,7 +125,7 @@ final class TeleHmi implements Runnable {
                 }
             }
         } catch (Throwable t) {
-            RgdBus.note(new StringBuffer("tele hmi job ").append(kind).append(" failed ").append(String.valueOf(t)).toString());
+            TeleLog.note(new StringBuffer("tele hmi job ").append(kind).append(" failed ").append(String.valueOf(t)).toString());
         }
     }
 }

@@ -62,7 +62,7 @@ final class TeleVehicle implements DSICarVehicleStatesListener {
             tries++;
         }
         try {
-            EALManager m = TtPanel.ealManager();
+            EALManager m = TeleBoot.ealManager();
             BundleContext bc = m == null ? null : m.getTerminal().getFramework().getBundleCxt();
             if (bc == null) {
                 return;
@@ -71,7 +71,7 @@ final class TeleVehicle implements DSICarVehicleStatesListener {
             Object o = r == null ? null : bc.getService(r);
             if (!(o instanceof DSICarVehicleStates)) {
                 if (tries == 1 || tries == 24) {
-                    RgdBus.note("tele vehicle: DSI service not found yet");
+                    TeleLog.note("tele vehicle: DSI service not found yet");
                 }
                 return;
             }
@@ -93,9 +93,9 @@ final class TeleVehicle implements DSICarVehicleStatesListener {
             synchronized (LOCK) {
                 dsi = d;
             }
-            RgdBus.note("tele vehicle: subscribed to the vehicle states (attributes 11-18)");
+            TeleLog.note("tele vehicle: subscribed to the vehicle states (attributes 11-18)");
         } catch (Throwable e) {
-            RgdBus.note(new StringBuffer("tele vehicle: subscribe failed ").append(String.valueOf(e)).toString());
+            TeleLog.note(new StringBuffer("tele vehicle: subscribe failed ").append(String.valueOf(e)).toString());
         }
     }
 
@@ -139,7 +139,7 @@ final class TeleVehicle implements DSICarVehicleStatesListener {
                 lines++;
             }
         }
-        RgdBus.note(new StringBuffer("tele vehicle ").append(what).append(" (valid ").append(valid).append("): ")
+        TeleLog.note(new StringBuffer("tele vehicle ").append(what).append(" (valid ").append(valid).append("): ")
             .append(dump(o)).toString());
     }
 
@@ -225,6 +225,6 @@ final class TeleVehicle implements DSICarVehicleStatesListener {
     }
 
     public void asyncException(int code, String msg, int rt) {
-        RgdBus.note(new StringBuffer("tele vehicle: async exception ").append(code).append(' ').append(msg).toString());
+        TeleLog.note(new StringBuffer("tele vehicle: async exception ").append(code).append(' ').append(msg).toString());
     }
 }

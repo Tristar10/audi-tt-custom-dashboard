@@ -1,24 +1,16 @@
 #!/bin/sh
-# Native build of the CarPlay hook (libaltscreen111.so) and renderer (cluster_runtime) for the
-# head unit (QNX 6.5, armle-v7), on Windows via WSL (Ubuntu). Run inside WSL as root:
-#   wsl -d Ubuntu-24.04 -u root sh /mnt/c/<path>/ports/tt-8s-mu1462/scripts/wsl-native-build.sh <step>
-#
-# Steps (each can be rerun):
-#   tools    install Docker in the WSL Ubuntu (once)
-#   image    build the QNX 6.5 GCC 4.9 toolchain image from qnx65-armv7-toolchain (once, long:
-#            it compiles GCC; every download in its Dockerfile is pinned by sha256)
-#   tt       the TT hook (tt fixes, h320 safe area) into carplay/out/tt
-#   native   compile carplay/src/native with upstream's scripts/compile-native.sh into
-#            carplay/out/native, then compare with the shipped binaries in carplay/bin
-#
-# TOOLCHAIN: folder of the qnx65-armv7-toolchain checkout (luka-dev/qnx65-armv7-toolchain).
-# REPO:      this repository's root.
+# Builds the dashboard's native programs for the head unit (QNX 6.5 armle-v7) in WSL with docker.
+# Run as root in WSL:  wsl -d Ubuntu-24.04 -u root sh <path>/scripts/wsl-native-build.sh <step>
+#   tools    docker and binutils (once)
+#   image    the GCC 4.9 toolchain image from luka-dev/qnx65-armv7-toolchain (once, long;
+#            set TOOLCHAIN to your checkout of it)
+#   gauges   ttvlive and ttlink into gauges/headunit/out/
 set -eu
 STEP=${1:-}
-REPO=${REPO:-$(cd "$(dirname "$0")/../../.." && pwd)}
-TOOLCHAIN=${TOOLCHAIN:-}
+REPO=$(cd "$(dirname "$0")/.." && pwd)
 IMG=qnx65-armv7-toolchain:4.9
-UPSTREAM_TAG=mhi2-qnx65-armv7-public:4.9   # the tag carplay/scripts/build-native.sh expects
+TAG=mhi2-qnx65-armv7-public:4.9
+GCC=arm-unknown-nto-qnx6.5.0eabi-gcc
 
 case "$STEP" in
 tools)
@@ -30,36 +22,24 @@ tools)
     docker version
     ;;
 image)
-    test -n "$TOOLCHAIN" || { echo 'Set TOOLCHAIN=/mnt/c/.../qnx65-armv7-toolchain'; exit 2; }
+    test -n "${TOOLCHAIN:-}" || { echo 'Set TOOLCHAIN=/mnt/c/.../qnx65-armv7-toolchain'; exit 2; }
     cd "$TOOLCHAIN"
     sh host-scripts/qnx-run.sh build 4.9
-    docker tag "$IMG" "$UPSTREAM_TAG"
-    docker run --rm "$UPSTREAM_TAG" arm-unknown-nto-qnx6.5.0eabi-gcc --version | head -1
+    docker tag "$IMG" "$TAG"
+    docker run --rm "$TAG" $GCC --version | head -1
     ;;
-native)
-    cd "$REPO/carplay"
-    docker run --rm --platform=linux/amd64 -v "$PWD:/w" -w /w "$UPSTREAM_TAG" \
-        sh -c 'command -v qcc >/dev/null || ln -sf "$(command -v arm-unknown-nto-qnx6.5.0eabi-gcc)" /usr/local/bin/qcc; bash scripts/compile-native.sh'
-    for f in libaltscreen111.so cluster_runtime; do
-        echo "== $f"
-        ls -l "bin/$f" "out/native/$f"
-        file "out/native/$f" || true
-        # Same exports and imports as the shipped build? (code bytes will differ)
-        for b in "bin/$f" "out/native/$f"; do
-            readelf --dyn-syms -W "$b" | awk 'NR>3 && $8 != "" {print $5, $7=="UND"?"U":"D", $8}' | sort > "$b.syms"
-        done
-        diff "bin/$f.syms" "out/native/$f.syms" && echo "   symbols: identical" || echo "   symbols: DIFFER (see above)"
-        rm -f "bin/$f.syms" "out/native/$f.syms"
-    done
-    ;;
-tt)
-    # The TT hook: upstream source with the tt fixes, h320 safe area. Output carplay/out/tt/.
-    cd "$REPO/carplay"
-    mkdir -p out/tt
-    docker run --rm --platform=linux/amd64 -v "$PWD:/w" -w /w "$UPSTREAM_TAG"         qcc -shared -fPIC -mfloat-abi=softfp -O2 -g -std=gnu99 -Wall -Wextra         -DMU1438_PASSIVE=0 -DMU1438_AUDI_GEOMETRY=1 -DMU1438_RUNTIME=3 -DMU1462_TT_SAFE_H320         -Isrc/native -Isrc/native/alt111/include         src/native/libaltscreen111_mu1438.c src/native/alt111/src/alt111_profile.c         src/native/alt111/src/alt111_control.c src/native/alt111/src/alt111_video.c         src/native/alt111/src/alt111_resync.c -Wl,-soname,libaltscreen111.so -lsocket         -o out/tt/libaltscreen111.so
-    ls -l out/tt/libaltscreen111.so
-    sha256sum out/tt/libaltscreen111.so
+gauges)
+    # Built in a copy under /root: docker volumes on /mnt/c are slow and keep Windows line endings.
+    W=/root/tt-dash-build
+    rm -rf "$W"; mkdir -p "$W"
+    cp "$REPO/gauges/headunit/ttvlive.c" "$REPO/gauges/headunit/ttview.c" "$REPO/gauges/headunit/ttlink.c" "$W/"
+    docker run --rm -v "$W:/w" -w /w "$TAG" sh -c "
+        $GCC -O2 -std=gnu99 -Wall -Wextra -Wno-unused-function -mfloat-abi=softfp ttvlive.c -lsocket -lm -o ttvlive &&
+        $GCC -O2 -std=gnu99 -mfloat-abi=softfp ttlink.c -lsocket -o ttlink"
+    mkdir -p "$REPO/gauges/headunit/out"
+    cp "$W/ttvlive" "$W/ttlink" "$REPO/gauges/headunit/out/"
+    sha256sum "$REPO/gauges/headunit/out/ttvlive" "$REPO/gauges/headunit/out/ttlink"
     ;;
 *)
-    echo 'usage: wsl-native-build.sh tools | image | native | tt'; exit 2;;
+    echo 'usage: wsl-native-build.sh tools | image | gauges'; exit 2;;
 esac

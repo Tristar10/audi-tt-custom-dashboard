@@ -179,7 +179,7 @@ final class TeleDirect {
                             proc = null;
                         }
                     }
-                    RgdBus.note(new StringBuffer("tele direct: player of run ").append(run).append(" hung for ")
+                    TeleLog.note(new StringBuffer("tele direct: player of run ").append(run).append(" hung for ")
                         .append(MAX_MS).append(" ms, killed; ").append(unstick(dev)).toString());
                 }
             }

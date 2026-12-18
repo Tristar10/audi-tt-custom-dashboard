@@ -2,7 +2,7 @@
 # ttwatch.sh: prints the head unit's system log and our own logs as they grow, until Ctrl-C.
 # Run it in an ssh window that the laptop records (ssh ... | tee FILE): a forced MMI restart wipes
 # /tmp, the laptop's copy stays. Writes nothing on the head unit.
-F="/tmp/tt-rgd.log /tmp/ttvlive.log /tmp/mu1438-cluster-runtime.log /tmp/mu1462-supervisor.log"
+F="/tmp/tt-dash.log /tmp/ttvlive.log /tmp/mu1438-cluster-runtime.log /tmp/mu1462-supervisor.log"
 trap 'kill $W 2>/dev/null; exit 0' INT TERM HUP
 sloginfo -w &
 W=$!

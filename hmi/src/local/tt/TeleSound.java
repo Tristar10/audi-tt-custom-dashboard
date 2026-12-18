@@ -309,7 +309,7 @@ public final class TeleSound implements HMIAudioServiceListener, WavePlayerListe
     static String release(String why) {
         String ls = loopStop();
         if (ls != null) {
-            RgdBus.note(ls);
+            TeleLog.note(ls);
         }
         HMIAudioService s;
         int conn;
@@ -340,7 +340,7 @@ public final class TeleSound implements HMIAudioServiceListener, WavePlayerListe
 
     private static String start(int m, boolean two, int cl, int conn, int tone, int ms) {
         if (mode != IDLE) {
-            RgdBus.note(release("replaced by the next test"));
+            TeleLog.note(release("replaced by the next test"));
         }
         HMIAudioService s = service(cl);
         if (s == null) {
@@ -416,20 +416,20 @@ public final class TeleSound implements HMIAudioServiceListener, WavePlayerListe
         if (stopRing != null) {
             try {
                 stopRing.abort();
-                RgdBus.note("tele sound: ringtone stopped");
+                TeleLog.note("tele sound: ringtone stopped");
             } catch (Throwable ignored) {
                 // logged by the player state
             }
         }
         if (msg != null) {
-            RgdBus.note(release(msg));
+            TeleLog.note(release(msg));
         }
     }
 
     // ---- audio manager callbacks (our client listeners) ----
 
     public void updateAMAvailable(boolean available) {
-        RgdBus.note(new StringBuffer("tele sound client ").append(client).append(": audio manager ")
+        TeleLog.note(new StringBuffer("tele sound client ").append(client).append(": audio manager ")
             .append(available ? "available" : "not available").toString());
     }
 
@@ -454,18 +454,18 @@ public final class TeleSound implements HMIAudioServiceListener, WavePlayerListe
                 fade = aSvc;
             }
         }
-        RgdBus.note(line);
+        TeleLog.note(line);
         if (fade != null) {
             fade.fadeToConnection(conn);
         }
         if (preTone >= 0) {
             RingTonePlayer p = player(true);
             if (p == null) {
-                RgdBus.note(release("no wave player"));
+                TeleLog.note(release("no wave player"));
                 return;
             }
             p.playTone(RingTonePlayer.PLAY_REPEATEDLY, preTone);
-            RgdBus.note(new StringBuffer("tele sound ").append(what).append(": ringtone ").append(preTone)
+            TeleLog.note(new StringBuffer("tele sound ").append(what).append(": ringtone ").append(preTone)
                 .append(" repeating on the started, not faded-in connection (silent until faded in)").toString());
         }
     }
@@ -487,11 +487,11 @@ public final class TeleSound implements HMIAudioServiceListener, WavePlayerListe
             m = mode;
             tone = aTone;
         }
-        RgdBus.note(line);
+        TeleLog.note(line);
         if (m == OWN || m == RING) {
             RingTonePlayer p = player(m == RING);
             if (p == null) {
-                RgdBus.note(release("no wave player"));
+                TeleLog.note(release("no wave player"));
                 return;
             }
             p.playTone(RingTonePlayer.PLAY_ONCE, tone);
@@ -517,9 +517,9 @@ public final class TeleSound implements HMIAudioServiceListener, WavePlayerListe
             m = mine(conn);
         }
         if (m) {
-            RgdBus.note(new StringBuffer("tele sound ").append(what).append(": ERROR ").append(err).append(" (arg ")
+            TeleLog.note(new StringBuffer("tele sound ").append(what).append(": ERROR ").append(err).append(" (arg ")
                 .append(arg).append(") after ").append(System.currentTimeMillis() - t0).append(" ms").toString());
-            RgdBus.note(release("error"));
+            TeleLog.note(release("error"));
         }
     }
 
@@ -538,7 +538,7 @@ public final class TeleSound implements HMIAudioServiceListener, WavePlayerListe
             }
         }
         if (line != null) {
-            RgdBus.note(line);
+            TeleLog.note(line);
         }
     }
 
@@ -569,9 +569,9 @@ public final class TeleSound implements HMIAudioServiceListener, WavePlayerListe
             }
             done = s != STATE_PLAYING && (mode == OWN || mode == RING) && phase == 2;
         }
-        RgdBus.note(line);
+        TeleLog.note(line);
         if (done) {
-            RgdBus.note(release("tone ended"));
+            TeleLog.note(release("tone ended"));
         }
     }
 
@@ -627,7 +627,7 @@ public final class TeleSound implements HMIAudioServiceListener, WavePlayerListe
             synchronized (LOCK) {
                 dt = System.currentTimeMillis() - t0;
             }
-            RgdBus.note(new StringBuffer("tele sound wave ").append(w).append(": ").append(s).append(" (")
+            TeleLog.note(new StringBuffer("tele sound wave ").append(w).append(": ").append(s).append(" (")
                 .append(dt).append(" ms after the last request)").toString());
         } catch (Throwable ignored) {
             // logging only
@@ -637,7 +637,7 @@ public final class TeleSound implements HMIAudioServiceListener, WavePlayerListe
     // ---- services ----
 
     private static BundleContext context() {
-        EALManager m = TtPanel.ealManager();
+        EALManager m = TeleBoot.ealManager();
         return m == null ? null : m.getTerminal().getFramework().getBundleCxt();
     }
 
@@ -700,7 +700,7 @@ public final class TeleSound implements HMIAudioServiceListener, WavePlayerListe
             Hashtable p = new Hashtable();
             p.put(HMIAudioService.AUDIO_CLIENT_ID, id);
             bc.registerService("de.audi.atip.audio.HMIAudioServiceListener", LISTENERS.get(id), p);
-            RgdBus.note(new StringBuffer("tele sound: listener registered for audio client ").append(cl).toString());
+            TeleLog.note(new StringBuffer("tele sound: listener registered for audio client ").append(cl).toString());
         }
         try {
             ServiceReference[] rs = bc.getServiceReferences("de.audi.atip.audio.HMIAudioService", null);
@@ -710,7 +710,7 @@ public final class TeleSound implements HMIAudioServiceListener, WavePlayerListe
                 }
             }
         } catch (Throwable e) {
-            RgdBus.note(new StringBuffer("tele sound: service lookup failed ").append(String.valueOf(e)).toString());
+            TeleLog.note(new StringBuffer("tele sound: service lookup failed ").append(String.valueOf(e)).toString());
         }
         return null;
     }

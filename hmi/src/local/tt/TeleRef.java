@@ -92,13 +92,13 @@ final class TeleRef {
                 }
             }
             if (!ok) {
-                RgdBus.note(new StringBuffer("tele ref: bad request '").append(l)
+                TeleLog.note(new StringBuffer("tele ref: bad request '").append(l)
                     .append("' (static|d1..d6 0|2|3, or sheet N)").toString());
             }
         }
         on = ok;
         if (l == null) {
-            RgdBus.note("tele ref: off");
+            TeleLog.note("tele ref: off");
         }
     }
 
@@ -168,7 +168,7 @@ final class TeleRef {
         cached = t;
         cachedGen = gen;
         cachedSig = sig;
-        RgdBus.note(new StringBuffer("tele ref: ").append(name).append(' ').append(t.count).append(" slots, ")
+        TeleLog.note(new StringBuffer("tele ref: ").append(name).append(' ').append(t.count).append(" slots, ")
             .append(System.currentTimeMillis() - t0).append(" ms").toString());
         return t;
     }
@@ -649,7 +649,7 @@ final class TeleRef {
             o = new FileOutputStream(new File(OUT, name));
             o.write(s.toString().getBytes("UTF-8"));
         } catch (Throwable t) {
-            RgdBus.note(new StringBuffer("tele ref: cannot write ").append(name).append(' ').append(String.valueOf(t)).toString());
+            TeleLog.note(new StringBuffer("tele ref: cannot write ").append(name).append(' ').append(String.valueOf(t)).toString());
         } finally {
             try {
                 if (o != null) {

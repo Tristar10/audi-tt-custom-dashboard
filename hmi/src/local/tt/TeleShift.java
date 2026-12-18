@@ -142,7 +142,7 @@ final class TeleShift implements Runnable {
                     String s = dev != null ? TeleDirect.start(dev) : q ? TeleSound.quietUp() : TeleSound.loopStart(tone);
                     if (s != null) {
                         long t1 = System.currentTimeMillis();
-                        RgdBus.note(new StringBuffer("tele shift sound at ").append(rr).append(" rpm (from ").append(rd)
+                        TeleLog.note(new StringBuffer("tele shift sound at ").append(rr).append(" rpm (from ").append(rd)
                             .append(", ").append(rate).append(" rpm/s, lead ").append(ld).append(" ms: aimed at ").append(pred)
                             .append("; on receipt: ").append(t0 - a).append(" ms after the frame, play call ")
                             .append(t1 - t0).append(" ms): ").append(s).toString());
@@ -152,12 +152,12 @@ final class TeleShift implements Runnable {
                     // start is not stopped again; after the shift (falling) pred = rr
                     String s = dev != null ? TeleDirect.stop("revs dropped") : q ? TeleSound.quietDown() : TeleSound.shiftLoopStop();
                     if (s != null) {
-                        RgdBus.note(new StringBuffer("tele shift sound off at ").append(rr).append(" rpm (on receipt): ")
+                        TeleLog.note(new StringBuffer("tele shift sound off at ").append(rr).append(" rpm (on receipt): ")
                             .append(s).toString());
                     }
                 }
             } catch (Throwable t) {
-                RgdBus.note(new StringBuffer("tele shift thread error ").append(String.valueOf(t)).toString());
+                TeleLog.note(new StringBuffer("tele shift thread error ").append(String.valueOf(t)).toString());
                 try {
                     Thread.sleep(1000L);
                 } catch (InterruptedException ignored) {

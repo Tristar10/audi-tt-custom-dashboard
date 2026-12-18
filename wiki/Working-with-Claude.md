@@ -38,7 +38,7 @@ worked, and where it went wrong.
 > MU1438. Find what differs and whether its hook can work on mine. Check
 > against my files.
 
-That produced the [differences table](TT-differences.md) and the offline hook
+That produced the [differences table](https://github.com/Tristar10/audi-tt-8s-altscreen/blob/main/ports/tt-8s-mu1462/wiki/TT-differences.md) and the offline hook
 check (47 symbols, 5 prologues) before anything touched the car.
 
 **Report what you see, plainly, with pictures.**
@@ -141,7 +141,7 @@ What kept these cheap:
 - **Say "you decide" for small things.** It saves a round of questions.
 - **Ask "what do you think?"** You get a recommendation, not a list of options.
 - **Let it say no.** Some things cannot work (the stock guidance banner cannot
-  show iPhone turns). The [dead ends page](Stock-guidance-dead-ends.md) is
+  show iPhone turns). The [dead ends page](https://github.com/Tristar10/audi-tt-8s-altscreen/blob/main/ports/tt-8s-mu1462/wiki/Stock-guidance-dead-ends.md) is
   worth as much as the features.
 - **Expect safety prompts.** Claude asks before risky or outward-facing steps
   (deleting a remote branch, for example) and will not invent car results it has

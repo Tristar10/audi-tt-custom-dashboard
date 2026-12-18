@@ -59,7 +59,7 @@ final class TeleKeys extends BaseJobFilter {
             return;
         }
         try {
-            EALManager m = TtPanel.ealManager();
+            EALManager m = TeleBoot.ealManager();
             if (m == null) {
                 return;
             }
@@ -69,10 +69,10 @@ final class TeleKeys extends BaseJobFilter {
             }
             a.addEventFilter(new TeleKeys());
             installed = true;
-            RgdBus.note("tele keys: event filter installed");
+            TeleLog.note("tele keys: event filter installed");
         } catch (Throwable t) {
             installed = true; // do not retry every second
-            RgdBus.note(new StringBuffer("tele keys: install failed ").append(String.valueOf(t)).toString());
+            TeleLog.note(new StringBuffer("tele keys: install failed ").append(String.valueOf(t)).toString());
         }
     }
 
@@ -130,7 +130,7 @@ final class TeleKeys extends BaseJobFilter {
                 dir = ((WheelButtonEvent) k).getDirection();
             }
             if (trace) {
-                RgdBus.note(new StringBuffer("tele key ").append(k.getKeyCode()).append(' ').append(kind(id))
+                TeleLog.note(new StringBuffer("tele key ").append(k.getKeyCode()).append(' ').append(kind(id))
                     .append(dir >= 0 ? (dir == WheelButtonEvent.TURN_UP ? " up" : " down") : "")
                     .append(" terminal ").append(k.getTerminalID()).toString());
             }
@@ -157,7 +157,7 @@ final class TeleKeys extends BaseJobFilter {
                     if (held >= HOLD_MS && !longDone && !openAtDown) {
                         TeleUi.post(TeleUi.OPEN);
                         if (trace) {
-                            RgdBus.note(new StringBuffer("tele key 17 held ").append(held).append(" ms: pop-up").toString());
+                            TeleLog.note(new StringBuffer("tele key 17 held ").append(held).append(" ms: pop-up").toString());
                         }
                     }
                     downAt = 0;

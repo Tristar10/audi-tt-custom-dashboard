@@ -188,7 +188,7 @@ public final class TeleUi {
 
     private void send(TeleLayout t, int cmd, int arg, int kind, long now, String what) {
         String r = TeleLink.command(cmd, arg);
-        RgdBus.note(new StringBuffer("tele ui: ").append(what).append(" -> ").append(r).toString());
+        TeleLog.note(new StringBuffer("tele ui: ").append(what).append(" -> ").append(r).toString());
         if (r.indexOf("no link") >= 0) {
             say("NO LINK TO OPENHALDEX", TeleLayout.AMBER, now);
             return;

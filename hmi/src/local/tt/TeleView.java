@@ -217,7 +217,7 @@ public final class TeleView implements Runnable {
     private static TeleSlot[] slots;
     private static int builtKey = -1;
     private static int builtRotGen = -1;
-    /** tele11: every view built so far keeps its nodes (key -> ViewNodes); a switch only swaps them. */
+    /** tele11: every view built so far keeps its nodes (key -> TeleViewNodes); a switch only swaps them. */
     private static final Hashtable VIEWS = new Hashtable();
     private static int uploadsLeft;
     private static boolean shownVisible;
@@ -232,7 +232,7 @@ public final class TeleView implements Runnable {
     private TeleView() {
     }
 
-    /** Once per HMI lifetime (RgdBus.start). */
+    /** Once per HMI lifetime (TeleBoot.skin). */
     public static void start() {
         synchronized (ART) {
             if (started) {
@@ -247,7 +247,7 @@ public final class TeleView implements Runnable {
             t.setDaemon(true);
             t.start();
         } catch (Throwable t) {
-            RgdBus.note(new StringBuffer("tele start failed ").append(String.valueOf(t)).toString());
+            TeleLog.note(new StringBuffer("tele start failed ").append(String.valueOf(t)).toString());
         }
     }
 
@@ -295,7 +295,7 @@ public final class TeleView implements Runnable {
                 if (now - lastMap >= 200L) {
                     lastMap = now;
                     try {
-                        mapNow = TtPanel.mapShowing();
+                        mapNow = TeleBoot.mapShowing();
                     } catch (Throwable t) {
                         mapNow = false;
                     }
@@ -317,7 +317,7 @@ public final class TeleView implements Runnable {
                     synchronized (ART) {
                         lostJobs++;
                     }
-                    RgdBus.note("tele job lost (no answer in 2 s), sending again");
+                    TeleLog.note("tele job lost (no answer in 2 s), sending again");
                     pending = false;
                     last = null;
                 }
@@ -349,11 +349,11 @@ public final class TeleView implements Runnable {
                         ls = TeleSound.quietDown();
                     }
                     if (ls != null) {
-                        RgdBus.note(ls);
+                        TeleLog.note(ls);
                     }
                     ls = TeleDirect.stop("view off"); // tele55
                     if (ls != null) {
-                        RgdBus.note(ls);
+                        TeleLog.note(ls);
                     }
                 }
                 TeleFrame f;
@@ -397,7 +397,7 @@ public final class TeleView implements Runnable {
                     if (probeMode >= 0) {
                         f = probeFrame(layout, now);
                     } else {
-                        boolean small = ZoomGate.small();
+                        boolean small = TeleBoot.small();
                         int view = small ? TeleLayout.VIEW_SMALL : TeleLayout.VIEW_LARGE;
                         int theme = themeOn && themeLoaded(view) ? view : -1;
                         layout.themed = theme >= 0;
@@ -416,13 +416,13 @@ public final class TeleView implements Runnable {
                             TeleRef.fontPct = fontPct;
                             TeleLayout rl = TeleRef.frame(layout, view);
                             if (TeleRef.takeMetrics()) {
-                                EALManager mm = TtPanel.ealManager();
+                                EALManager mm = TeleBoot.ealManager();
                                 if (mm != null) {
                                     try {
                                         mm.getTerminal().getFramework().getHMIService().getEventDispatcher().postEvent(
                                             new RunnableEvent(new TeleRefJob(mm, fontPct)));
                                     } catch (Throwable t) {
-                                        RgdBus.note(new StringBuffer("tele ref: metrics not posted ").append(String.valueOf(t)).toString());
+                                        TeleLog.note(new StringBuffer("tele ref: metrics not posted ").append(String.valueOf(t)).toString());
                                     }
                                 }
                             }
@@ -438,7 +438,7 @@ public final class TeleView implements Runnable {
                         layout.build(view, UI.page());
                         if (layout.overflow && !overflowNoted) {
                             overflowNoted = true;
-                            RgdBus.note("tele layout: more than 400 slots, the extra ones are dropped");
+                            TeleLog.note("tele layout: more than 400 slots, the extra ones are dropped");
                         }
                         int fkey = (small ? 1 : 0) | (UI.isOpen() ? 2 : 0) | (UI.page() << 2) | (rotGen << 4);
                         gateTexts(layout, fkey, now);
@@ -494,7 +494,7 @@ public final class TeleView implements Runnable {
                     continue;
                 }
                 idleSince = 0;
-                EALManager m = TtPanel.ealManager();
+                EALManager m = TeleBoot.ealManager();
                 if (m == null) {
                     continue;
                 }
@@ -516,7 +516,7 @@ public final class TeleView implements Runnable {
                     pending = false;
                 }
             } catch (Throwable t) {
-                RgdBus.note(new StringBuffer("tele tick error ").append(String.valueOf(t)).toString());
+                TeleLog.note(new StringBuffer("tele tick error ").append(String.valueOf(t)).toString());
                 sleep(1000L);
             }
         }
@@ -529,7 +529,7 @@ public final class TeleView implements Runnable {
             long t0 = System.currentTimeMillis();
             stripTrack = argbToRgba(s.track, 255);
             stripLit = argbToRgba(s.lit, 255);
-            RgdBus.note(new StringBuffer("tele probe: strip painted in ").append(s.paintMs).append(" ms, converted in ")
+            TeleLog.note(new StringBuffer("tele probe: strip painted in ").append(s.paintMs).append(" ms, converted in ")
                 .append(System.currentTimeMillis() - t0).append(" ms, ").append(TeleStrip.W).append('x')
                 .append(TeleStrip.H).toString());
         }
@@ -590,7 +590,7 @@ public final class TeleView implements Runnable {
         }
         if (warmStep >= WARM_RPM.length * 2) {
             WARM_DONE.put(k, k);
-            RgdBus.note(new StringBuffer("tele warm: rev frames ready for view ").append(shown.key & 1)
+            TeleLog.note(new StringBuffer("tele warm: rev frames ready for view ").append(shown.key & 1)
                 .append(" page ").append((shown.key >> 2) & 3).toString());
             return false;
         }
@@ -625,7 +625,7 @@ public final class TeleView implements Runnable {
         f.theme = shown.theme;
         f.warm = true;
         prepareArt(f);
-        EALManager m = TtPanel.ealManager();
+        EALManager m = TeleBoot.ealManager();
         if (m == null) {
             return false;
         }
@@ -695,7 +695,7 @@ public final class TeleView implements Runnable {
         if (other == null) {
             other = new TeleLayout();
         }
-        boolean small = ZoomGate.small();
+        boolean small = TeleBoot.small();
         other.now = now;
         other.link = true;
         for (int i = 0; i < TeleLayout.CHANNELS; i++) {
@@ -716,13 +716,13 @@ public final class TeleView implements Runnable {
         for (int k = 0; k < 3; k++) {
             byte[] b = readRgba(STRIP_FILES[k], want);
             if (b == null) {
-                RgdBus.note(new StringBuffer("tele strip: ").append(STRIP_FILES[k].getPath())
+                TeleLog.note(new StringBuffer("tele strip: ").append(STRIP_FILES[k].getPath())
                     .append(" missing or wrong size (strip drawn from pieces)").toString());
                 return false;
             }
             STRIP_PX[k] = b;
         }
-        RgdBus.note("tele strip: painted strip pictures loaded");
+        TeleLog.note("tele strip: painted strip pictures loaded");
         return true;
     }
 
@@ -771,7 +771,7 @@ public final class TeleView implements Runnable {
             File f = CAR_FILES[k];
             long want = (long) CAR_SIZE[k][0] * CAR_SIZE[k][1] * 4;
             if (!f.exists() || f.length() != want) {
-                RgdBus.note(new StringBuffer("tele car: ").append(f.getPath()).append(f.exists() ? " has the wrong size" : " missing")
+                TeleLog.note(new StringBuffer("tele car: ").append(f.getPath()).append(f.exists() ? " has the wrong size" : " missing")
                     .append(k >= TeleLayout.NOTCH_GLOW ? " (left out)" : " (drawn as outlines)").toString());
                 continue;
             }
@@ -798,10 +798,10 @@ public final class TeleView implements Runnable {
                 }
                 CAR[k] = b;
             } catch (Throwable t) {
-                RgdBus.note(new StringBuffer("tele car: read failed ").append(String.valueOf(t)).toString());
+                TeleLog.note(new StringBuffer("tele car: read failed ").append(String.valueOf(t)).toString());
             }
         }
-        RgdBus.note("tele car: pictures read");
+        TeleLog.note("tele car: pictures read");
         return CAR[0] != null && CAR[1] != null;
     }
 
@@ -817,7 +817,7 @@ public final class TeleView implements Runnable {
         long len = f.length();
         if (!f.exists() || len != (long) TW * TH * 4) {
             THEME_BAD[view] = true;
-            RgdBus.note(new StringBuffer("tele theme: ").append(f.getPath()).append(f.exists() ? " has the wrong size " : " missing ")
+            TeleLog.note(new StringBuffer("tele theme: ").append(f.getPath()).append(f.exists() ? " has the wrong size " : " missing ")
                 .append(len).toString());
             return false;
         }
@@ -838,12 +838,12 @@ public final class TeleView implements Runnable {
             }
             THEME[view] = b;
             Runtime rt = Runtime.getRuntime();
-            RgdBus.note(new StringBuffer("tele theme: loaded ").append(f.getPath()).append(", heap free ")
+            TeleLog.note(new StringBuffer("tele theme: loaded ").append(f.getPath()).append(", heap free ")
                 .append(rt.freeMemory() / 1024).append(" KB of ").append(rt.totalMemory() / 1024).append(" KB").toString());
             return true;
         } catch (Throwable t) {
             THEME_BAD[view] = true;
-            RgdBus.note(new StringBuffer("tele theme: read failed ").append(String.valueOf(t)).toString());
+            TeleLog.note(new StringBuffer("tele theme: read failed ").append(String.valueOf(t)).toString());
             return false;
         }
     }
@@ -923,7 +923,7 @@ public final class TeleView implements Runnable {
         }
         String hq = TeleHmi.takeTrace();
         int nl = rx.indexOf('\n');
-        RgdBus.note(nl > 0 ? rx.substring(0, nl) : rx);
+        TeleLog.note(nl > 0 ? rx.substring(0, nl) : rx);
         try {
             FileOutputStream o = new FileOutputStream(RXLOG_OUT);
             try {
@@ -935,9 +935,9 @@ public final class TeleView implements Runnable {
             } finally {
                 o.close();
             }
-            RgdBus.note(new StringBuffer("tele rxlog: written ").append(RXLOG_OUT.getPath()).toString());
+            TeleLog.note(new StringBuffer("tele rxlog: written ").append(RXLOG_OUT.getPath()).toString());
         } catch (Throwable t) {
-            RgdBus.note(new StringBuffer("tele rxlog: write failed ").append(String.valueOf(t)).toString());
+            TeleLog.note(new StringBuffer("tele rxlog: write failed ").append(String.valueOf(t)).toString());
         }
     }
 
@@ -1030,7 +1030,7 @@ public final class TeleView implements Runnable {
             statSlots = 0;
             statAt = now;
         }
-        RgdBus.note(line);
+        TeleLog.note(line);
     }
 
     /** Off the HMI thread: draws every picture this frame shows that is not cached yet. */
@@ -1227,9 +1227,8 @@ public final class TeleView implements Runnable {
         bareNow = bare;
         int n = stockPart(m.getScreensLayer(), !bare) + stockPart(m.getOptionDrawerClosedLayer(), !bare)
             + stockPart(m.getSelectionDrawerClosedLayer(), !bare);
-        TtPanel.covered(bare);
         m.fireRenderEvent();
-        RgdBus.note(new StringBuffer("tele nat: stock map bar and tabs ").append(bare ? "hidden" : "back").append(" (")
+        TeleLog.note(new StringBuffer("tele nat: stock map bar and tabs ").append(bare ? "hidden" : "back").append(" (")
             .append(n).append(" of 3 layers)").toString());
     }
 
@@ -1240,7 +1239,7 @@ public final class TeleView implements Runnable {
                 return 1;
             }
         } catch (Throwable t) {
-            RgdBus.note(new StringBuffer("tele nat: stock part ").append(String.valueOf(t)).toString());
+            TeleLog.note(new StringBuffer("tele nat: stock part ").append(String.valueOf(t)).toString());
         }
         return 0;
     }
@@ -1288,12 +1287,12 @@ public final class TeleView implements Runnable {
                 VIEWS.clear();
             }
             Long vk = viewKey(f.key, f.count); // tele52: per slot count too
-            ViewNodes vn = (ViewNodes) VIEWS.get(vk);
+            TeleViewNodes vn = (TeleViewNodes) VIEWS.get(vk);
             if (vn == null || vn.slots.length != f.count) {
                 if (vn != null) {
                     root.remove(vn.group);
                 }
-                vn = new ViewNodes();
+                vn = new TeleViewNodes();
                 vn.group = m.createNode3D(root, "ttTeleV", 0f, 0f);
                 vn.slots = new TeleSlot[f.count];
                 for (int i = 0; i < f.count; i++) {
@@ -1308,7 +1307,7 @@ public final class TeleView implements Runnable {
                     // cap: keep only this set (as before tele52, once in a while)
                     java.util.Enumeration en = VIEWS.elements();
                     while (en.hasMoreElements()) {
-                        ViewNodes o = (ViewNodes) en.nextElement();
+                        TeleViewNodes o = (TeleViewNodes) en.nextElement();
                         if (o != vn) {
                             root.remove(o.group);
                         }
@@ -1323,7 +1322,7 @@ public final class TeleView implements Runnable {
             }
             java.util.Enumeration e = VIEWS.elements();
             while (e.hasMoreElements()) {
-                ViewNodes o = (ViewNodes) e.nextElement();
+                TeleViewNodes o = (TeleViewNodes) e.nextElement();
                 o.group.setVisible(o == vn);
             }
             slots = vn.slots;
@@ -1740,7 +1739,7 @@ public final class TeleView implements Runnable {
         lastPress = dbl ? 0 : now;
         if (dbl) {
             setOn(!on);
-            RgdBus.note(on ? "tele on (double press)" : "tele off (double press)");
+            TeleLog.note(on ? "tele on (double press)" : "tele off (double press)");
         }
         return dbl;
     }
@@ -1780,7 +1779,7 @@ public final class TeleView implements Runnable {
         TeleNat.poll(); // tele60
         if (ovl != ovlStrip) {
             ovlStrip = ovl;
-            RgdBus.note(ovl ? "tele ovl: ttovl draws the lit strip, edge and dark numbers; this view leaves them out, no shadows, no HMI rest pause"
+            TeleLog.note(ovl ? "tele ovl: ttovl draws the lit strip, edge and dark numbers; this view leaves them out, no shadows, no HMI rest pause"
                 : "tele ovl: this view draws the whole strip again; shadows and HMI rest pause as set");
         }
         TeleKeys.install();
@@ -1788,12 +1787,12 @@ public final class TeleView implements Runnable {
         String sp = readLine(SHOT_FILE);
         if (sp != null) {
             SHOT_FILE.delete();
-            RgdBus.note(shot(sp.length() > 0 ? sp : "/tmp/tt-shot.png"));
+            TeleLog.note(shot(sp.length() > 0 ? sp : "/tmp/tt-shot.png"));
         }
         String bl = readLine(BEEP_FILE);
         if (bl != null) {
             BEEP_FILE.delete();
-            RgdBus.note(beepCmd(bl));
+            TeleLog.note(beepCmd(bl));
         }
         // tele57 (user: "default the busy mode on so it has full power"): no HMI rest pause while ttovl runs
         hmiSleepWanted = HMISLEEP_RAM.exists() || HMISLEEP_FLASH.exists() || ovlStrip;
@@ -1811,7 +1810,7 @@ public final class TeleView implements Runnable {
             sec = sec < 2 ? 2 : sec > 30 ? 30 : sec;
             if (auto) {
                 rxAutoSec = sec;
-                RgdBus.note(new StringBuffer("tele rxlog: waiting for 15 km/h, then ").append(sec).append(" s").toString());
+                TeleLog.note(new StringBuffer("tele rxlog: waiting for 15 km/h, then ").append(sec).append(" s").toString());
             } else {
                 rxStart(sec, "now");
             }
@@ -1839,7 +1838,7 @@ public final class TeleView implements Runnable {
             TeleLink.trace(sec, tn);
             TeleHmi.post(TeleHmi.STATS);
             lastHmiq = tn;
-            RgdBus.note(new StringBuffer("tele rxlog: tracing ").append(sec).append(" s (").append(why)
+            TeleLog.note(new StringBuffer("tele rxlog: tracing ").append(sec).append(" s (").append(why)
                 .append("; receive, drawn frames, HMI queue) to ").append(RXLOG_OUT.getPath()).toString());
         }
     }
@@ -1929,7 +1928,7 @@ public final class TeleView implements Runnable {
     /** A cockpit screenshot through the stock call (the head unit writes the PNG). */
     private static String shot(String path) {
         try {
-            EALManager m = TtPanel.ealManager();
+            EALManager m = TeleBoot.ealManager();
             if (m == null) {
                 return "tt shot: HMI not up yet";
             }
@@ -1984,7 +1983,7 @@ public final class TeleView implements Runnable {
             TeleShift.direct = null; // tele55
             String ds = TeleDirect.stop("direct mode off");
             if (ds != null) {
-                RgdBus.note(ds);
+                TeleLog.note(ds);
             }
         }
         if (sb == null) {
@@ -2013,7 +2012,7 @@ public final class TeleView implements Runnable {
             }
             if (shiftOwn) {
                 shiftOwn = false;
-                RgdBus.note(TeleSound.release("direct mode"));
+                TeleLog.note(TeleSound.release("direct mode"));
             }
             TeleShift.red = red;
             TeleShift.lead = ld < 0 ? 0 : ld > 500 ? 500 : ld;
@@ -2073,7 +2072,7 @@ public final class TeleView implements Runnable {
             if (armed != shiftArmed) {
                 shiftArmed = armed;
                 TeleSound.keep(armed);
-                RgdBus.note(new StringBuffer("tele shift sound: ").append(armed ? "armed" : "disarmed").append(" (selector ")
+                TeleLog.note(new StringBuffer("tele shift sound: ").append(armed ? "armed" : "disarmed").append(" (selector ")
                     .append(sel).append(", ").append(TeleDrive.status()).append(demo ? ", demo" : "").append(")").toString());
             }
             boolean held = quiet ? TeleSound.quietArmed(cl, conn) : TeleSound.held(cl, conn);
@@ -2083,12 +2082,12 @@ public final class TeleView implements Runnable {
             if (!held && (near || armed) && nowMs >= shiftHoldAt) {
                 shiftHoldAt = nowMs + (armed ? 3000L : 1000L); // retry a failed hold every 1-3 s, not every frame
                 shiftOwn = true;
-                RgdBus.note(new StringBuffer("tele shift sound: ").append(quiet ? "quiet arm" : "hold").append(" at ").append(rpm)
+                TeleLog.note(new StringBuffer("tele shift sound: ").append(quiet ? "quiet arm" : "hold").append(" at ").append(rpm)
                     .append(" rpm").append(armed ? " (armed)" : "").append(": ")
                     .append(quiet ? TeleSound.quietArm(cl, conn, tone) : TeleSound.hold(cl, conn)).toString());
             } else if (held && shiftOwn && !loop && !armed && rpm < red - 1100) {
                 shiftOwn = false;
-                RgdBus.note(TeleSound.release("below the shift lights"));
+                TeleLog.note(TeleSound.release("below the shift lights"));
             }
             if (rxLive) {
                 return;
@@ -2096,11 +2095,11 @@ public final class TeleView implements Runnable {
             if (!loop && rpm > 0 && rpm >= red) {
                 String r = quiet ? TeleSound.quietUp() : TeleSound.loopStart(tone);
                 if (r != null) {
-                    RgdBus.note(new StringBuffer("tele shift sound at ").append(rpm).append(" rpm (from ").append(red)
+                    TeleLog.note(new StringBuffer("tele shift sound at ").append(rpm).append(" rpm (from ").append(red)
                         .append("): ").append(r).toString());
                 }
             } else if (loop && rpm < red - 100) {
-                RgdBus.note(new StringBuffer("tele shift sound off at ").append(rpm).append(" rpm: ")
+                TeleLog.note(new StringBuffer("tele shift sound off at ").append(rpm).append(" rpm: ")
                     .append(quiet ? TeleSound.quietDown() : TeleSound.shiftLoopStop()).toString());
             }
             return;
@@ -2121,14 +2120,14 @@ public final class TeleView implements Runnable {
             }
             boolean held = TeleSound.held(cl, conn);
             if (!held && rpm >= layout.shiftRpm - 800 && rpm > 0) {
-                RgdBus.note(new StringBuffer("tele shift hold at ").append(rpm).append(" rpm: ")
+                TeleLog.note(new StringBuffer("tele shift hold at ").append(rpm).append(" rpm: ")
                     .append(TeleSound.hold(cl, conn)).toString());
             } else if (held && rpm < layout.shiftRpm - 1100) {
-                RgdBus.note(TeleSound.release("below the shift point"));
+                TeleLog.note(TeleSound.release("below the shift point"));
             }
             if (beepArmed && rpm >= layout.shiftRpm) {
                 beepArmed = false;
-                RgdBus.note(new StringBuffer("tele shift tone at ").append(rpm).append(" rpm: ")
+                TeleLog.note(new StringBuffer("tele shift tone at ").append(rpm).append(" rpm: ")
                     .append(TeleSound.tap(tone, false)).toString());
             } else if (!beepArmed && rpm < layout.shiftRpm - 300) {
                 beepArmed = true;
@@ -2137,7 +2136,7 @@ public final class TeleView implements Runnable {
         }
         if (beepArmed && rpm >= layout.shiftRpm) {
             beepArmed = false;
-            RgdBus.note(new StringBuffer("tele shift tone at ").append(rpm).append(" rpm: ").append(beepCmd(sb))
+            TeleLog.note(new StringBuffer("tele shift tone at ").append(rpm).append(" rpm: ").append(beepCmd(sb))
                 .toString());
         } else if (!beepArmed && rpm < layout.shiftRpm - 300) {
             beepArmed = true;
@@ -2197,7 +2196,7 @@ public final class TeleView implements Runnable {
                 g++;
             }
         }
-        RgdBus.note(new StringBuffer("tele shift points: ").append(sh == null ? "default 6000 6300 6400..." : sh).toString());
+        TeleLog.note(new StringBuffer("tele shift points: ").append(sh == null ? "default 6000 6300 6400..." : sh).toString());
     }
 
     private static String readLine(File f) {

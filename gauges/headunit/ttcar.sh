@@ -51,8 +51,8 @@ dmlog() {
 }
 
 wrap() {
-    cp /tmp/tt-rgd.log /tmp/tt-ref-rgd.log 2>/dev/null
-    cp /tmp/tt-rgd.log.1 /tmp/tt-ref-rgd1.log 2>/dev/null
+    cp /tmp/tt-dash.log /tmp/tt-ref-rgd.log 2>/dev/null
+    cp /tmp/tt-dash.log.1 /tmp/tt-ref-rgd1.log 2>/dev/null
     rm -f $G
     say "ttcar: finished at $((SECONDS - T0)) s. Files:"
     ls -l /tmp/tt-ref-* 2>/dev/null | awk '{print "   " $5 "  " $NF}'
@@ -133,7 +133,7 @@ part4() {
     sleep 1
     if ! test -s /tmp/tt-tele-rxlog.txt; then
         say "ttcar: no trace after 30 s (view on? OpenHaldex board connected?)"
-        x=$(grep "tele rxlog" /tmp/tt-rgd.log 2>/dev/null | tail -3); say "$x"
+        x=$(grep "tele rxlog" /tmp/tt-dash.log 2>/dev/null | tail -3); say "$x"
         return
     fi
     cp /tmp/tt-tele-rxlog.txt /tmp/tt-ref-rxlog.txt

@@ -281,7 +281,7 @@ final class TeleLink implements Runnable {
                 if (s != null) {
                     s.close();
                     sock = null;
-                    RgdBus.note("tele rx closed");
+                    TeleLog.note("tele rx closed");
                 }
                 sleep(500L);
                 continue;
@@ -291,7 +291,7 @@ final class TeleLink implements Runnable {
                     s = open(); // all interfaces: the hotspot is uap0, not loopback
                     s.setSoTimeout(500);
                     sock = s;
-                    RgdBus.note(new StringBuffer("tele rx listening udp ").append(boundPort).toString());
+                    TeleLog.note(new StringBuffer("tele rx listening udp ").append(boundPort).toString());
                 }
                 p.setLength(buf.length);
                 s.receive(p);
@@ -304,7 +304,7 @@ final class TeleLink implements Runnable {
                     e = ++errors;
                 }
                 if (e <= 3 || e % 30 == 0) {
-                    RgdBus.note(new StringBuffer("tele rx error #").append(e).append(' ').append(String.valueOf(t))
+                    TeleLog.note(new StringBuffer("tele rx error #").append(e).append(' ').append(String.valueOf(t))
                         .toString());
                 }
                 if (s != null) {
@@ -392,14 +392,14 @@ final class TeleLink implements Runnable {
             }
             if (gapMs >= 500L) {
                 // tele50: board uptime (ch 60) on both sides of the gap: its log times line up with ours
-                RgdBus.note(new StringBuffer("tele rx gap ").append(gapMs).append(" ms from ")
+                TeleLog.note(new StringBuffer("tele rx gap ").append(gapMs).append(" ms from ")
                     .append(sl == 0 ? "OpenHaldex" : "powertrain").append(", seq ").append(seqBefore).append(" -> ")
                     .append(seq).append(", board up ").append(upBefore / 1000).append('.')
                     .append(pad3(Math.abs(upBefore % 1000))).append(" s -> ").append(upAfter / 1000).append('.')
                     .append(pad3(Math.abs(upAfter % 1000))).append(" s").append(state()).toString());
             }
             if (joined >= 0) {
-                RgdBus.note(new StringBuffer("tele sender ").append(joined == 0 ? "OpenHaldex" : "powertrain")
+                TeleLog.note(new StringBuffer("tele sender ").append(joined == 0 ? "OpenHaldex" : "powertrain")
                     .append(" up from ").append(from.getHostAddress()).append(':').append(port).toString());
             }
             byte[] a = new byte[20];
@@ -471,7 +471,7 @@ final class TeleLink implements Runnable {
                 ohPort = port;
             }
             if (changed) {
-                RgdBus.note(new StringBuffer("tele catalog v=").append(ver).append(' ').append(cnt).append(" presets")
+                TeleLog.note(new StringBuffer("tele catalog v=").append(ver).append(' ').append(cnt).append(" presets")
                     .toString());
             }
         } else if (n >= 4 && magic(b, 'T', 'T', 'Q', '1')) {
@@ -491,7 +491,7 @@ final class TeleLink implements Runnable {
                 lastResult = b[10] & 0xFF;
                 lastResultSeq = rd16(b, 8);
             }
-            RgdBus.note(new StringBuffer("tele ").append(lastReply).toString());
+            TeleLog.note(new StringBuffer("tele ").append(lastReply).toString());
         } else {
             bump(false);
         }
