@@ -6,7 +6,7 @@
 
 | Code | From | Licence | Use |
 |---|---|---|---|
-| Upstream AltScreen (hook, renderer, supervisor, installers) | [aberbic/Audi-MHI2-Virtual-Cockpit-Altscreen-CarPlay-AndroidAuto](https://github.com/aberbic/Audi-MHI2-Virtual-Cockpit-Altscreen-CarPlay-AndroidAuto) | GPL-3.0 | Base of this port; its full history is kept in this repository |
+| Upstream AltScreen (hook, renderer, supervisor, installers) | [aberbic/Audi-MHI2-Virtual-Cockpit-Altscreen-CarPlay-AndroidAuto](https://github.com/aberbic/Audi-MHI2-Virtual-Cockpit-Altscreen-CarPlay-AndroidAuto) | GPL-3.0 | Base of the CarPlay port; not included in this repository |
 | `hmi/src/local/tt/ManeuverMapper.java` | [luka-dev/mib2q-carplay-rgi](https://github.com/luka-dev/mib2q-carplay-rgi) | GPL-3.0 | Unchanged apart from the package |
 | CPHB bus protocol, small-view crop idea | [yuedizhibo/MHI2Q-CarPlay-AltScreen](https://github.com/yuedizhibo/MHI2Q-CarPlay-AltScreen) | GPL-3.0 | `RgdBus` is our own implementation; the crop is the same approach |
 | `librgd_hook.so` (route guidance from the iPhone) | [chefranov](https://github.com/chefranov) / [tehfalcon-vw/mhi2-nar-carplay-maps](https://github.com/tehfalcon-vw/mhi2-nar-carplay-maps) | No redistribution | Used unmodified on the car, **not** included |
@@ -16,7 +16,7 @@
 
 The upstream project in turn credits [harman-f](https://github.com/harman-f),
 [luka-dev](https://github.com/luka-dev), [f-io/LIVI](https://github.com/f-io/LIVI) and
-[binarybase](https://github.com/binarybase) (see `NOTICE`).
+[binarybase](https://github.com/binarybase) (see the upstream `NOTICE`).
 
 Public references used for the maneuver research: Apple's
 [CPManeuverType](https://developer.apple.com/documentation/carplay/cpmaneuvertype) and

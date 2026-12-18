@@ -1,38 +1,42 @@
-# Audi TT 8S port (MHI2_US_AU43x_P5180 / MU1462)
+# Audi TT custom dashboard
 
-CarPlay on the Audi TT 8S Virtual Cockpit, ported from this repository's MU1438
-AltScreen (GPL-3.0), November 2026.
+A live telemetry dashboard on the Audi TT 8S Virtual Cockpit: rpm, shift lights, boost, temperatures
+and the Haldex (AWD) state, drawn in the cockpit's map area from data sent by two ESP32 boards in the car.
 
-> **Works on one car (US TT, MU1462).** It modifies system files on the head
-> unit and can stop CarPlay working. Do not install it on any other firmware.
+Target: **MHI2_US_AU43x_P5180 / MU1462**, Nvidia Tegra MHI2, QNX 6.5. Built and tested on one US TT.
 
-**Documentation: [wiki](wiki/Home.md)**: status, how it works, dead ends.
+> **Works on one car.** It modifies the head unit's software. Do not install it on other firmware.
+> You need root SSH access, a parked car and stable power.
 
-## Folders
+## How it works
 
-| Folder | Contents |
-|---|---|
-| `package/` | Installers: `altscreen-mu1462-install.sh`, `tt-zoom.sh`, status and preset helpers ([Components](wiki/Components.md)) |
-| `hmi/` | Source of `tt-zoom.jar` and its build tools ([HMI patching](wiki/HMI-patching.md)) |
-| `kit/` | `tt.sh` toolkit and parked-test scripts ([Build and test](wiki/Build-and-test.md)) |
-| `scripts/` | Firmware analysis and patch tools, run against your own firmware copy |
-| `docs/` | Panel previews |
-| `wiki/` | Documentation |
+- **The boards:** OpenHaldex (Haldex controller) and a powertrain board read the car's CAN data and send it
+  over the MMI's Wi-Fi hotspot as small UDP datagrams, about 75 per second together.
+  Each channel has one owner board.
+- **The jar** (`hmi/src/local/tt/Tele*.java`): runs inside the MMI's own Java HMI. It receives
+  the data, lays out the view (Classic and Sport), handles the wheel pop-up for Haldex presets, modes and
+  lock, and hides the stock map while the view shows.
+- **The fast view** (`gauges/headunit/ttvlive.c`): a native GLES2 program on its own
+  display window under the HMI. The jar sends it the finished layout, so frames do not wait for the HMI.
+  The jar starts it by itself and takes the view back if it cannot run.
 
-No firmware is included. See [Credits and exclusions](wiki/Credits.md).
+Result on the road (2026-12-17): 45 pictures per second drawn of 46 arriving, 13 ms from arrival to screen.
 
-## Rebuilding from your own firmware
+## Where to read more
 
-| Script | Purpose |
-|---|---|
-| `unlzo1z.py` | Decompress `mifs-stage2.img` (LZO1Z) |
-| `ifsx.py` | Extract `lsd.jxe` from the IFS |
-| `qnx6x.py` | Extract files from `app.img` (QNX6) |
-| `elfinfo.py`, `hookcheck.py`, `armcalls.py`, `pltname.py` | Inspect ELF imports, hook targets and call sites |
-| `contexts.py` | Turn `javap` output of `defineContexts` into a context table |
-| `patch_dio_mu1462.py` | Create the hook-first `dio_manager` |
-| `assemble.py` | Assemble the stage 1 payload (expects the development scratch layout; adjust paths) |
-| `mkrt.py` | Build the small-view `cluster_runtime` (needs capstone) |
-| `jarcheck.py` | List stock classes a jar replaces and references it cannot resolve |
-| `sumnav.py`, `mkreplay.py` | Summarise a NavSpy log; turn one into a parked replay script |
-| `mkbg.py` | Convert a picture into the panel background (`panel-bg.a8`, needs Pillow) |
+- [Telemetry wiki page](wiki/Telemetry.md): protocol, channels, every version and car test.
+- [Build and test](wiki/Build-and-test.md), [Credits](wiki/Credits.md).
+
+## History
+
+This repository holds only my own work. It was cut out of the telemetry branch of
+[audi-tt-8s-altscreen](https://github.com/Tristar10/audi-tt-8s-altscreen), my CarPlay port for the TT
+(which began as a fork of [aberbic's AltScreen](https://github.com/aberbic/Audi-MHI2-Virtual-Cockpit-Altscreen-CarPlay-AndroidAuto)),
+keeping only the TT folder and its commits. The jar still carries my CarPlay cockpit code for now; a
+dashboard-only jar is planned. The CarPlay port's README is kept as [ALTSCREEN-README.md](ALTSCREEN-README.md).
+
+## Licence
+
+GPL-3.0 (see LICENSE). The CarPlay parts of the jar build on GPL-3.0 projects (see [Credits](wiki/Credits.md)).
+`ManeuverMapper.java` is luka-dev's (GPL-3.0). No firmware, stock Audi/Harman files, built jars,
+fonts extracted from the car or third-party pictures are included; the build uses your own firmware copy.
