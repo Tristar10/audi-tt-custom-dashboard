@@ -24,5 +24,5 @@ rules in them hold for the dashboard too.
 | Boards to MMI over the hotspot (UDP 49162, TTG1 frames, TTA1 acks) | Works, about 46 frames/s with OpenHaldex's Bluetooth silent |
 | Fast native view (ttvlive, displayable 61) started by the jar | Works on the road: 99.8 % of arriving frames drawn, 11-13 ms |
 | Haldex pop-up (presets, mode, lock from the wheel) | Works |
-| Dashboard-only jar (`tt-dash.jar`, no CarPlay code) | Built and checked on the PC; parked car test pending |
+| Dashboard-only jar (`tt-dash.jar`, no CarPlay code) | Built and checked on the PC; the test car runs the same dashboard code in the CarPlay port's jar |
 | Missing letters in the native view's font pack at some sizes | Known, not fixed |

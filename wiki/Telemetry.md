@@ -1374,7 +1374,7 @@ and empty bars only; 7 sheets with the current text styles.
 - `ttvlive` lacks glyphs for some letters at sizes 13, 16, 24, 28, 32 and for "<" ">" ("not in the pack"): Haldex
   corner and pop-up texts such as LINKED, STREET, FWD may show gaps (the user did not notice any). Needs a fuller TTV1 pack.
 
-### dash1: the dashboard-only jar (2026-12-17, PC-checked, parked car test pending)
+### dash1: the dashboard-only jar (2026-12-17, PC-checked)
 The repository became its own project, so the jar no longer carries the CarPlay port. `tt-dash.jar` holds
 only the `Tele*` classes (30) and two stock classes with one call each (see [Build and test](Build-and-test.md)):
 `TeleBoot` (start at `setupKDKBackground`, view size and drawing manager from `setViewSize`; it replaces what
@@ -1385,4 +1385,5 @@ launch-timer banner proposal was never approved and stays in the history only).
 - Build: verifier and library check clean, no reference to a class missing from the jar or the stock HMI.
   jar sha256 42e0c5c1...; `ttvlive` rebuilt from the repository is byte-identical to the car's (4ccb07fb...).
 - Only one of `tt-zoom.jar` (CarPlay port, dashboard included) and `tt-dash.jar` may be in the jar folder.
-  The user's car keeps `tt-zoom.jar`; the parked test swaps it out for the test and back afterwards.
+  The user's car keeps `tt-zoom.jar`, and car tests go on with the tele kits built from that combined jar;
+  dashboard changes are made in both repositories.
