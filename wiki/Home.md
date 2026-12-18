@@ -8,6 +8,7 @@ Everything marked "works" was checked on one car (US TT, MU1462).
 
 - [Telemetry](Telemetry.md): the protocol, the channels, the layouts, every version and every car test,
   dead ends included, with the car photos and renders of each version
+- [Design ideas and philosophy](Design.md): what the dashboard tries to be, and the rules behind it
 - [Build and test](Build-and-test.md): building the jar and the native view, installing, logs
 - [Cockpit drawing](Cockpit-drawing.md): drawing our own nodes with the EAL, and its traps
 - [HMI patching](HMI-patching.md): how a jar changes stock HMI classes, and the rules learned on the car
@@ -20,7 +21,7 @@ rules in them hold for the dashboard too.
 ## Related repositories
 
 - Boards: [OpenHaldex-S3](https://github.com/Tristar10/OpenHaldex-S3) (Haldex controller, ESP32-S3) and
-  [mqbtelemetryreader](https://github.com/Tristar10/mqbtelemetryreader) (powertrain board, ESP32-S3)
+  [mqbtelemetryreader](https://github.com/Tristar10/mqbtelemetryreader) (the engine board `TT-Engine`, MQB telemetry, ESP32-S3)
 - CarPlay port: [audi-tt-8s-altscreen](https://github.com/Tristar10/audi-tt-8s-altscreen), from my forks of
   [aberbic's AltScreen](https://github.com/Tristar10/Audi-MHI2-Virtual-Cockpit-Altscreen-CarPlay-AndroidAuto) and
   [joeyQuery's MHI2-altScreen](https://github.com/Tristar10/MHI2-altScreen)

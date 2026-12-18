@@ -57,12 +57,26 @@ bars over this picture.
 <img src="docs/screens/sport-haldex.png" width="32%" alt="Sport view, Haldex page">
 </p>
 
+## Design ideas
+
+- **Read it in a glance:** gear, rpm and the shift point are the biggest things, in the middle; colour
+  carries the meaning (white, amber, red past the shift point).
+- **Hear it, don't look:** a shift buzzer, armed only in Dynamic with Tiptronic.
+- **Control without a phone:** Haldex presets, mode and lock from the steering wheel.
+- **Respect the stock cockpit:** clear of the stock dials, the car's own warnings stay on top, the stock
+  map rests behind and comes back at once, new things float on top.
+- **Change as little as possible:** two look-only stock hooks, the engine board only listens on the CAN.
+- **Real values, shown fast:** no smoothing, a native view, speed measured on the road.
+- **Render first:** every look checked in the simulator before a build; parked tests, no street redline pulls.
+
+More in [Design ideas and philosophy](wiki/Design.md).
+
 ## How it works
 
 ```mermaid
 flowchart LR
     CAN[("Car CAN bus")] --> OH["OpenHaldex board<br/>ESP32-S3"]
-    CAN --> PT["Powertrain board<br/>ESP32"]
+    CAN --> PT["Engine board TT-Engine<br/>ESP32-S3"]
     OH --> WIFI{{"MMI Wi-Fi hotspot<br/>UDP, ~75 msgs/s"}}
     PT --> WIFI
     WIFI --> JAR
@@ -142,7 +156,7 @@ font pack for the native view.
 | Repository | What it is |
 |---|---|
 | [Tristar10/OpenHaldex-S3](https://github.com/Tristar10/OpenHaldex-S3) | ESP32-S3 Haldex controller firmware (my fork of [dandwyer/OpenHaldex-S3](https://github.com/dandwyer/OpenHaldex-S3)); its `mmi-link` / `one-board-ble` work sends the Haldex data to the MMI and takes the wheel commands |
-| [Tristar10/mqbtelemetryreader](https://github.com/Tristar10/mqbtelemetryreader) | The powertrain board (ESP32-S3, LilyGo T-2CAN, `TT-Engine`): fast engine data (rpm, pedal, gear, boost, temperatures) |
+| [Tristar10/mqbtelemetryreader](https://github.com/Tristar10/mqbtelemetryreader) | The engine board (`TT-Engine`, MQB telemetry reader; ESP32-S3, LilyGo T-2CAN): reads the powertrain CAN and sends the fast engine data (rpm, pedal, gear, boost, temperatures) |
 | [Tristar10/audi-tt-8s-altscreen](https://github.com/Tristar10/audi-tt-8s-altscreen) | My CarPlay (AltScreen) port for the TT; its jar carries this dashboard on my car |
 | [Tristar10/Audi-MHI2-Virtual-Cockpit-Altscreen-CarPlay-AndroidAuto](https://github.com/Tristar10/Audi-MHI2-Virtual-Cockpit-Altscreen-CarPlay-AndroidAuto) | My fork of [aberbic's AltScreen](https://github.com/aberbic/Audi-MHI2-Virtual-Cockpit-Altscreen-CarPlay-AndroidAuto), where the CarPlay port started |
 | [Tristar10/MHI2-altScreen](https://github.com/Tristar10/MHI2-altScreen) | My fork of [joeyQuery/MHI2-altScreen](https://github.com/joeyQuery/MHI2-altScreen) |
