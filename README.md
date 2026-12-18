@@ -5,6 +5,10 @@ and the Haldex (AWD) state, drawn in the cockpit's map area from data sent by tw
 
 Target: **MHI2_US_AU43x_P5180 / MU1462**, Nvidia Tegra MHI2, QNX 6.5. Built and tested on one US TT.
 
+<p align="center">
+<img src="docs/screens/rev-sweep.png" alt="Classic view: revs rise, shift lights come on, past the shift point everything flashes red">
+</p>
+
 > **Works on one car.** It modifies the head unit's software. Do not install it on other firmware.
 > You need root SSH access, a parked car and stable power.
 
@@ -55,6 +59,23 @@ bars over this picture.
 
 ## How it works
 
+```mermaid
+flowchart LR
+    CAN[("Car CAN bus")] --> OH["OpenHaldex board<br/>ESP32-S3"]
+    CAN --> PT["Powertrain board<br/>ESP32"]
+    OH --> WIFI{{"MMI Wi-Fi hotspot<br/>UDP, ~75 msgs/s"}}
+    PT --> WIFI
+    WIFI --> JAR
+    JAR -. "Haldex preset / mode / lock" .-> OH
+    subgraph MMI["MMI head unit (MIB2 High, QNX)"]
+        JAR["tt-dash.jar<br/>in the stock Java HMI<br/>layout, wheel keys, shift logic"]
+        JAR -- "finished layout<br/>127.0.0.1" --> TTV["ttvlive<br/>native GLES2 view"]
+        JAR -- "shift buzzer" --> SND["audio channel"]
+    end
+    TTV --> COCK["Virtual Cockpit<br/>map area"]
+    WHEEL["Steering-wheel<br/>scroll wheel"] --> JAR
+```
+
 - **The boards:** OpenHaldex (Haldex controller) and a powertrain board read the car's CAN data and send it
   over the MMI's Wi-Fi hotspot as small UDP datagrams, about 75 per second together.
   Each channel has one owner board.
@@ -69,6 +90,24 @@ bars over this picture.
 Result on the road (2026-12-17): 45 pictures per second drawn of 46 arriving, 13 ms from arrival to screen.
 
 ## Development roadmap
+
+```mermaid
+timeline
+    title From idea to a smooth dashboard (2026)
+    section Link and first view
+        Nov 22 : Wi-Fi link and protocol
+        Nov 23 : First view in the Java HMI : First road test
+    section Features
+        Nov 24 : Wheel keys : Sport view : Haldex control and page
+        Nov 25 : Clip guides : Launch banner
+        Dec 01 : Power page
+        Dec 02-03 : Shift buzzer : Shift lights from 5000 rpm
+    section Speed
+        Dec 04 : Second board, one owner per value
+        Dec 05 : Direct audio : Native overlay
+        Dec 16 : Whole view native (ttvlive) : Smooth on the road
+        Dec 17 : Starts by itself : Own repository
+```
 
 Each step links to the [Telemetry wiki page](wiki/Telemetry.md), which has the details, logs and
 car results. **Structural** marks a change in how the system is built, not only in what it shows.
