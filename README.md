@@ -14,7 +14,7 @@ Target: **MHI2_US_AU43x_P5180 / MU1462**, Nvidia Tegra MHI2, QNX 6.5. Built and 
 
 ## Background
 
-I drive my TT at autocross with an OpenHaldex controller
+I drive my TT at autocross with an [OpenHaldex](https://github.com/Tristar10/OpenHaldex-S3) controller
 on the Haldex (AWD) coupling. The stock Virtual Cockpit has no shift light or shift buzzer, its rev
 counter is small for a quick glance, and Haldex presets, modes and lock could only be changed from a
 phone app. I wanted all of that directly in the cockpit:
@@ -137,9 +137,20 @@ car results. **Structural** marks a change in how the system is built, not only 
 Next: a gap-free shift buzzer (a resident native player instead of restarting one per clip), and a fuller
 font pack for the native view.
 
+## Related repositories
+
+| Repository | What it is |
+|---|---|
+| [Tristar10/OpenHaldex-S3](https://github.com/Tristar10/OpenHaldex-S3) | ESP32-S3 Haldex controller firmware (my fork of [dandwyer/OpenHaldex-S3](https://github.com/dandwyer/OpenHaldex-S3)); its `mmi-link` / `one-board-ble` work sends the Haldex data to the MMI and takes the wheel commands |
+| [Tristar10/mqbtelemetryreader](https://github.com/Tristar10/mqbtelemetryreader) | The powertrain board (ESP32-S3, LilyGo T-2CAN, `TT-Engine`): fast engine data (rpm, pedal, gear, boost, temperatures) |
+| [Tristar10/audi-tt-8s-altscreen](https://github.com/Tristar10/audi-tt-8s-altscreen) | My CarPlay (AltScreen) port for the TT; its jar carries this dashboard on my car |
+| [Tristar10/Audi-MHI2-Virtual-Cockpit-Altscreen-CarPlay-AndroidAuto](https://github.com/Tristar10/Audi-MHI2-Virtual-Cockpit-Altscreen-CarPlay-AndroidAuto) | My fork of [aberbic's AltScreen](https://github.com/aberbic/Audi-MHI2-Virtual-Cockpit-Altscreen-CarPlay-AndroidAuto), where the CarPlay port started |
+| [Tristar10/MHI2-altScreen](https://github.com/Tristar10/MHI2-altScreen) | My fork of [joeyQuery/MHI2-altScreen](https://github.com/joeyQuery/MHI2-altScreen) |
+| [Tristar10/audi-tt-8s-MHI2-drawing-sim](https://github.com/Tristar10/audi-tt-8s-MHI2-drawing-sim) | Simulator to see how drawings look before testing them on the car |
+
 ## Where to read more
 
-- [Telemetry wiki page](wiki/Telemetry.md): protocol, channels, every version and car test.
+- [Telemetry wiki page](wiki/Telemetry.md): protocol, channels, every version and car test, with the car photos of each.
 - [Build and test](wiki/Build-and-test.md), [Credits](wiki/Credits.md).
 
 ## History

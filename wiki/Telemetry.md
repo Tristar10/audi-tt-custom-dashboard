@@ -78,6 +78,12 @@ for that:
   20 Hz. A home router on the client side never gets the full stream.
 - With OpenHaldex's own AP compiled out, the hotspot subnet no longer matters.
 
+**Photos:** The MMI's connection manager (Wi-Fi hotspot settings).
+
+<p>
+<a href="images/telemetry/2026-11-24-which-side-is-the-access-poi-1.jpg"><img src="images/telemetry/2026-11-24-which-side-is-the-access-poi-1.jpg" width="32%"></a>
+</p>
+
 ## Link protocol
 
 All fields big-endian.
@@ -217,6 +223,12 @@ tele26 (2026-11-25, jar sha256 55e1ad4b…410c): tele25 plus
   uaputl, link and frame-rate lines, recent errors) and `sh tt.sh tele stats` (log lines).
 - Same 11 pictures as tele25.
 
+**Photos:** Haldex page render on a cockpit photo (2026-11-25).
+
+<p>
+<a href="images/telemetry/2026-11-25-tele26-1.jpg"><img src="images/telemetry/2026-11-25-tele26-1.jpg" width="32%"></a>
+</p>
+
 ### tele25
 
 tele25 (2026-11-25, jar sha256 6f0ed20b…7784), all renders approved in the simulator first:
@@ -232,6 +244,12 @@ tele25 (2026-11-25, jar sha256 6f0ed20b…7784), all renders approved in the sim
 - Shadows on texts, icons and bars, switchable (`tele shadows`).
 - Kit: the jar, tt.sh and 12 pictures; `sh tt.sh tele theme install` and `sh tt.sh tele pictures`.
 
+**Photos:** The clip guide: what the cluster leaves visible (Classic outline and the two dials).
+
+<p>
+<a href="images/telemetry/2026-11-25-tele25-1.jpg"><img src="images/telemetry/2026-11-25-tele25-1.jpg" width="32%"></a>
+</p>
+
 ### tele24
 
 From the car photos and the tele23 render (user 2026-11-24):
@@ -244,6 +262,12 @@ From the car photos and the tele23 render (user 2026-11-24):
 - Themed: a dark plate under the Haldex corner (the portrait sat behind the text and bar), chibis
   clear of the shift-light rail and the strip, fender arches tight around the measured dials.
 - Haldex page: the gear inside the panel (it crossed its right edge).
+
+**Photos:** Haldex page render (2026-11-24).
+
+<p>
+<a href="images/telemetry/2026-11-25-tele24-1.jpg"><img src="images/telemetry/2026-11-25-tele24-1.jpg" width="32%"></a>
+</p>
 
 ### Earlier: tele23
 
@@ -295,6 +319,18 @@ First full car test (2026-11-24, tele20, selftest log and photos):
   moves in the pop-up, 15 Back closes it; inside the pop-up 17 is its press. Stock actions still
   happen. /tmp/tt-tele-keys-off disables the map.
 
+**Photos:** First full car test with tele20, 2026-11-24: Sport, Classic, the Haldex page, and frames from the drive video.
+
+<p>
+<a href="images/telemetry/2026-11-24-earlier-tele21-1.jpg"><img src="images/telemetry/2026-11-24-earlier-tele21-1.jpg" width="32%"></a>
+<a href="images/telemetry/2026-11-24-earlier-tele21-2.jpg"><img src="images/telemetry/2026-11-24-earlier-tele21-2.jpg" width="32%"></a>
+<a href="images/telemetry/2026-11-24-earlier-tele21-3.jpg"><img src="images/telemetry/2026-11-24-earlier-tele21-3.jpg" width="32%"></a>
+<a href="images/telemetry/2026-11-24-earlier-tele21-4.jpg"><img src="images/telemetry/2026-11-24-earlier-tele21-4.jpg" width="32%"></a>
+<a href="images/telemetry/2026-11-24-earlier-tele21-5.jpg"><img src="images/telemetry/2026-11-24-earlier-tele21-5.jpg" width="32%"></a>
+<a href="images/telemetry/2026-11-24-earlier-tele21-6.jpg"><img src="images/telemetry/2026-11-24-earlier-tele21-6.jpg" width="32%"></a>
+<a href="images/telemetry/2026-11-24-earlier-tele21-7.jpg"><img src="images/telemetry/2026-11-24-earlier-tele21-7.jpg" width="32%"></a>
+</p>
+
 ### Earlier: tele20
 
 
@@ -319,6 +355,12 @@ right of it, the gear small top right; the strip, shift lights and corners stay.
 on the left, gauge and stats on the right, under the shift lights; the warning frame stays.
 Switching: with the pop-up closed, roll (up/down) changes the page; `sh tt.sh tele ui page`; the
 long press still opens the pop-up on either page. Simulator: Up/Down, or `--ui page`.
+
+**Photos:** Reference: the OpenHaldex app's drivetrain card.
+
+<p>
+<a href="images/telemetry/2026-11-25-earlier-tele19-1.jpg"><img src="images/telemetry/2026-11-25-earlier-tele19-1.jpg" width="32%"></a>
+</p>
 
 ### Earlier: tele18
 
@@ -473,6 +515,12 @@ connection held from 800 rpm below the shift point: `tele shiftbeep hold touchpa
 added was the version-49 `WavePlayerMaster$DSIWavePlayerListenerImpl` (the wave player answer log);
 replacing a version-49 class also hung navigation in v5 (map Context). tele38 = tele37 without that
 override (`patchWaveSpy` off); the sound lab works the same, only the native answers are not logged.
+
+**Photos:** The reviewed Classic layout from the simulator, laid on a cockpit photo.
+
+<p>
+<a href="images/telemetry/2026-11-24-earlier-tele10-1.jpg"><img src="images/telemetry/2026-11-24-earlier-tele10-1.jpg" width="32%"></a>
+</p>
 
 ### tele54: demo sweep through the shift-sound path, quiet shift sound, flash on its switch moments (2026-12-05)
 
@@ -701,6 +749,15 @@ and the blink only toggles which is visible. Also (user-approved, same look apar
 - Kit adds `shift-2s.wav`: shift.wav three times with 10 ms of its end crossfaded into its start
   (seamless join), for when the player's repeat of the 0.7 s file has gaps.
 
+**Photos:** 2026-12-03/04: the tele44 test on the car, and frames from the drive videos (flash smoothness).
+
+<p>
+<a href="images/telemetry/2026-12-04-tele44-speed-2026-12-03-1.jpg"><img src="images/telemetry/2026-12-04-tele44-speed-2026-12-03-1.jpg" width="32%"></a>
+<a href="images/telemetry/2026-12-04-tele44-speed-2026-12-03-2.jpg"><img src="images/telemetry/2026-12-04-tele44-speed-2026-12-03-2.jpg" width="32%"></a>
+<a href="images/telemetry/2026-12-04-tele44-speed-2026-12-03-3.jpg"><img src="images/telemetry/2026-12-04-tele44-speed-2026-12-03-3.jpg" width="32%"></a>
+<a href="images/telemetry/2026-12-04-tele44-speed-2026-12-03-4.jpg"><img src="images/telemetry/2026-12-04-tele44-speed-2026-12-03-4.jpg" width="32%"></a>
+</p>
+
 ### tele41-43 (2026-12-03)
 
 - tele41: smoothing (glide) on by default; `tt.sh tele glide off|boot-off` writes
@@ -745,6 +802,19 @@ original is kept as `/mnt/app/root/tt/ringtone-10-Bells.wav`): `sh tt.sh tele sh
 light (`TeleLayout.redRpm`: Classic shift point - 400, Sport - 360), the sound repeats
 (PLAY_REPEATEDLY) from the first red light through the flashing and the limiter, and stops 100 rpm
 below it; the connection is released 1100 rpm below, and the loop stops whenever the view is off.
+
+**Photos:** Sound tests on the car, 2026-12-02/03: QNX `wave` has no device, then the ringtone player and slot installs.
+
+<p>
+<a href="images/telemetry/2026-12-02-tele39-shift-sound-2026-12-1.jpg"><img src="images/telemetry/2026-12-02-tele39-shift-sound-2026-12-1.jpg" width="32%"></a>
+<a href="images/telemetry/2026-12-02-tele39-shift-sound-2026-12-2.jpg"><img src="images/telemetry/2026-12-02-tele39-shift-sound-2026-12-2.jpg" width="32%"></a>
+<a href="images/telemetry/2026-12-03-tele39-shift-sound-2026-12-3.jpg"><img src="images/telemetry/2026-12-03-tele39-shift-sound-2026-12-3.jpg" width="32%"></a>
+<a href="images/telemetry/2026-12-03-tele39-shift-sound-2026-12-4.jpg"><img src="images/telemetry/2026-12-03-tele39-shift-sound-2026-12-4.jpg" width="32%"></a>
+<a href="images/telemetry/2026-12-03-tele39-shift-sound-2026-12-5.jpg"><img src="images/telemetry/2026-12-03-tele39-shift-sound-2026-12-5.jpg" width="32%"></a>
+<a href="images/telemetry/2026-12-03-tele39-shift-sound-2026-12-6.jpg"><img src="images/telemetry/2026-12-03-tele39-shift-sound-2026-12-6.jpg" width="32%"></a>
+<a href="images/telemetry/2026-12-03-tele39-shift-sound-2026-12-7.jpg"><img src="images/telemetry/2026-12-03-tele39-shift-sound-2026-12-7.jpg" width="32%"></a>
+<a href="images/telemetry/2026-12-03-tele39-shift-sound-2026-12-8.jpg"><img src="images/telemetry/2026-12-03-tele39-shift-sound-2026-12-8.jpg" width="32%"></a>
+</p>
 
 ### tele37: engine power page (2026-12-01)
 
@@ -821,6 +891,14 @@ Pass: the lit part ends at the white marks while the demo sweeps, no freeze at t
 blink), frames/s in `grep tele /tmp/tt-rgd.log | tail` like tele7. If the whole strip stays dark or
 fully lit, try `sh tt.sh tele probe img`. Then `sh tt.sh tele probe off`.
 
+**Photos:** tele7 on the car, 2026-11-23: Classic and Sport in neutral, and the strip at 6620 rpm.
+
+<p>
+<a href="images/telemetry/2026-11-24-earlier-tele8-probe-1.jpg"><img src="images/telemetry/2026-11-24-earlier-tele8-probe-1.jpg" width="32%"></a>
+<a href="images/telemetry/2026-11-24-earlier-tele8-probe-2.jpg"><img src="images/telemetry/2026-11-24-earlier-tele8-probe-2.jpg" width="32%"></a>
+<a href="images/telemetry/2026-11-24-earlier-tele8-probe-3.jpg"><img src="images/telemetry/2026-11-24-earlier-tele8-probe-3.jpg" width="32%"></a>
+</p>
+
 ### Earlier: tele7
 
 tele5 photos and the tele6 preview: the slopes still showed seams and steps, the boost arc was
@@ -843,6 +921,17 @@ tele6: the strip is 21 straight pieces (10 per slope, the flat middle one), each
 fill box that is only scaled to the exact rpm (turned boxes on the slopes, `rot` on BOX slots); the lit
 part takes one colour by rpm (4 steps white to amber, red past the shift point); at the limiter only
 the fill blinks. Brake: EMA (0.3 per 30 Hz tick) with a 2 bar dead band.
+
+**Photos:** tele5 on the first road test, 2026-11-23 (photos while driving), and putting the jar back after it.
+
+<p>
+<a href="images/telemetry/2026-11-23-earlier-tele6-1.jpg"><img src="images/telemetry/2026-11-23-earlier-tele6-1.jpg" width="32%"></a>
+<a href="images/telemetry/2026-11-23-earlier-tele6-2.jpg"><img src="images/telemetry/2026-11-23-earlier-tele6-2.jpg" width="32%"></a>
+<a href="images/telemetry/2026-11-23-earlier-tele6-3.jpg"><img src="images/telemetry/2026-11-23-earlier-tele6-3.jpg" width="32%"></a>
+<a href="images/telemetry/2026-11-23-earlier-tele6-4.jpg"><img src="images/telemetry/2026-11-23-earlier-tele6-4.jpg" width="32%"></a>
+<a href="images/telemetry/2026-11-23-earlier-tele6-5.jpg"><img src="images/telemetry/2026-11-23-earlier-tele6-5.jpg" width="32%"></a>
+<a href="images/telemetry/2026-11-24-earlier-tele6-6.jpg"><img src="images/telemetry/2026-11-24-earlier-tele6-6.jpg" width="32%"></a>
+</p>
 
 ### Earlier: tele5
 
@@ -1064,12 +1153,26 @@ in the `mhi2-qnx65-armv7-public:4.9` image. Not run on the car yet.
 - ttovl costs 1-4 % of one core (`hogs`, 3 s blocks); with the display manager and GPU driver's extra work about 7 %. About 2.8 of the 4 cores stay idle; Java is ~65 % of one core either way. Priority (`on -p 13`), the 4th core (`on -C 3`) and every-frame drawing (`-r`) changed nothing.
 - Over the jar's view running its 30 fps demo sweep, frames were 33-50 ms apart (20-30 fps; swap waits a 16 ms vsync, then misses one or two). With the demo off (the jar idle) they were 17 ms apart (60 fps). The limit is the shared GPU/composition with the jar's redraw, not the CPU. The "drawn/2s" count is low whenever the sweep idles at 1500; the back-to-back interval is the measure.
 
+**Photos:** Run8 on the car: the native overlay strip.
+
+<p>
+<a href="images/telemetry/2026-12-06-run8-car-results-2026-12-06-1.jpg"><img src="images/telemetry/2026-12-06-run8-car-results-2026-12-06-1.jpg" width="32%"></a>
+<a href="images/telemetry/2026-12-06-run8-car-results-2026-12-06-2.jpg"><img src="images/telemetry/2026-12-06-run8-car-results-2026-12-06-2.jpg" width="32%"></a>
+</p>
+
 ## tele58 + ovl3: the overlay strip on live rpm (2026-12-06)
 
 User after run8: "it looks perfect. let's move it over".
 - **tele58** (`TeleOvl`): while ttovl runs, the receive thread passes each rpm frame straight on (UDP `127.0.0.1:49171`, 16 bytes `TOV1`, rpm, shift point, flags 1 link / 2 view showing / 4 demo sweep); the tick thread sends a heartbeat (rpm -1 when the rpm comes from the board). `/tmp/tt-ovl-strip` only counts while fresh (< 4 s, whole-second file times): ttovl refreshes it every second (`-F`), so a dead ttovl gives the strip back to the jar.
 - **ttovl ovl3**: `-u PORT` live input (non-blocking, newest packet wins, `select` instead of the idle sleep so a new rpm draws at once); blank when the view is off, no link, or nothing for 1.5 s; demo flag = its own sweep as before; `-t 0` runs until Ctrl-C; logs packets/2s and "arrival to shown" (packet to swap). Same look and PC check as ovl2. Needs `libsocket.so.3` (as `ttlink`).
 - **Limits:** still on test layer list 905 (`ttovl.sh`): any HMI layer switch (other screen, nav banner, call) hides the overlay while the jar still leaves the strip out until Ctrl-C. A permanent place needs 61 in the HMI's own cockpit lists (10/89, `Layers`), and 89 already holds 3 windows (20 16 19) - whether the display takes a 4th is unknown. While driving, the jar still redraws its other values, so the overlay may stay at 20-30 fps; the gain to look for is lag (no HMI queue).
+
+**Photos:** Run9: the overlay on live rpm, and the layer list.
+
+<p>
+<a href="images/telemetry/2026-12-06-tele58--ovl3-the-overlay-s-1.jpg"><img src="images/telemetry/2026-12-06-tele58--ovl3-the-overlay-s-1.jpg" width="32%"></a>
+<a href="images/telemetry/2026-12-06-tele58--ovl3-the-overlay-s-2.jpg"><img src="images/telemetry/2026-12-06-tele58--ovl3-the-overlay-s-2.jpg" width="32%"></a>
+</p>
 
 ## Option B: the whole view in C, and tele59 reference shots (2026-12-06)
 
@@ -1103,6 +1206,25 @@ best), launch banners.
   each change and all layer lists at the end, while the user presses drive select, start-stop, ESC.
 Checked in the simulator (`--ref` in the scratch copy): the backgrounds keep frames, art, labels
 and empty bars only; 7 sheets with the current text styles.
+
+**Photos:** Reference renders for the native view (2026-12-06): launch, Haldex page, art layers, rev strip states.
+
+<p>
+<a href="images/telemetry/2026-12-06-option-b-the-whole-view-in-1.jpg"><img src="images/telemetry/2026-12-06-option-b-the-whole-view-in-1.jpg" width="32%"></a>
+<a href="images/telemetry/2026-12-06-option-b-the-whole-view-in-2.jpg"><img src="images/telemetry/2026-12-06-option-b-the-whole-view-in-2.jpg" width="32%"></a>
+<a href="images/telemetry/2026-12-06-option-b-the-whole-view-in-3.jpg"><img src="images/telemetry/2026-12-06-option-b-the-whole-view-in-3.jpg" width="32%"></a>
+<a href="images/telemetry/2026-12-06-option-b-the-whole-view-in-4.jpg"><img src="images/telemetry/2026-12-06-option-b-the-whole-view-in-4.jpg" width="32%"></a>
+<a href="images/telemetry/2026-12-06-option-b-the-whole-view-in-5.jpg"><img src="images/telemetry/2026-12-06-option-b-the-whole-view-in-5.jpg" width="32%"></a>
+<a href="images/telemetry/2026-12-06-option-b-the-whole-view-in-6.jpg"><img src="images/telemetry/2026-12-06-option-b-the-whole-view-in-6.jpg" width="32%"></a>
+<a href="images/telemetry/2026-12-06-option-b-the-whole-view-in-7.jpg"><img src="images/telemetry/2026-12-06-option-b-the-whole-view-in-7.jpg" width="32%"></a>
+<a href="images/telemetry/2026-12-06-option-b-the-whole-view-in-8.jpg"><img src="images/telemetry/2026-12-06-option-b-the-whole-view-in-8.jpg" width="32%"></a>
+<a href="images/telemetry/2026-12-06-option-b-the-whole-view-in-9.jpg"><img src="images/telemetry/2026-12-06-option-b-the-whole-view-in-9.jpg" width="32%"></a>
+<a href="images/telemetry/2026-12-06-option-b-the-whole-view-in-10.jpg"><img src="images/telemetry/2026-12-06-option-b-the-whole-view-in-10.jpg" width="32%"></a>
+<a href="images/telemetry/2026-12-06-option-b-the-whole-view-in-11.jpg"><img src="images/telemetry/2026-12-06-option-b-the-whole-view-in-11.jpg" width="32%"></a>
+<a href="images/telemetry/2026-12-06-option-b-the-whole-view-in-12.jpg"><img src="images/telemetry/2026-12-06-option-b-the-whole-view-in-12.jpg" width="32%"></a>
+<a href="images/telemetry/2026-12-06-option-b-the-whole-view-in-13.jpg"><img src="images/telemetry/2026-12-06-option-b-the-whole-view-in-13.jpg" width="32%"></a>
+<a href="images/telemetry/2026-12-06-option-b-the-whole-view-in-14.jpg"><img src="images/telemetry/2026-12-06-option-b-the-whole-view-in-14.jpg" width="32%"></a>
+</p>
 
 ### ttcar and ttview step 1 (2026-12-09)
 
@@ -1165,6 +1287,13 @@ and empty bars only; 7 sheets with the current text styles.
   edges of the turned texts (AUTOCROSS, 40 %), Haldex tyre outlines, warning-icon edges. The theme
   was on for all of them.
 
+**Photos:** Taking the reference shots on the car, 2026-12-09.
+
+<p>
+<a href="images/telemetry/2026-12-09-ttcar-and-ttview-step-1-202-1.jpg"><img src="images/telemetry/2026-12-09-ttcar-and-ttview-step-1-202-1.jpg" width="32%"></a>
+<a href="images/telemetry/2026-12-09-ttcar-and-ttview-step-1-202-2.jpg"><img src="images/telemetry/2026-12-09-ttcar-and-ttview-step-1-202-2.jpg" width="32%"></a>
+</p>
+
 ### ttvlive + tele60: the whole view native (2026-12-16)
 
 - **`ttvlive.c`** includes `ttview.c` for the pack, art and text rules and draws with GLES2 on
@@ -1195,6 +1324,12 @@ and empty bars only; 7 sheets with the current text styles.
 - **While driving, ttvlive up, iPhone unplugged: the whole MMI went down** (key-combo restart; `/tmp`
   and with it every log lost). Cause not proven. Untested state in tele60: layer 60 in no list while
   the CarPlay renderer kept its picture on, and the jar ran `dmdt` and a banner switch at the unplug.
+
+**Photos:** ttvlive starting on the car, 2026-12-16.
+
+<p>
+<a href="images/telemetry/2026-12-16-ttvlive--tele60-the-whole-1.jpg"><img src="images/telemetry/2026-12-16-ttvlive--tele60-the-whole-1.jpg" width="32%"></a>
+</p>
 
 ### Data arrives in step with the Wi-Fi beacon (2026-12-16, cause: Bluetooth on the board)
 
@@ -1238,6 +1373,12 @@ and empty bars only; 7 sheets with the current text styles.
 - Tick 16 ms while anything changed in the last 0.5 s. Catch-up (`/tmp/tt-tele-catch`) stays off by
   default; the kit has the user compare it.
 - `ttwatch.sh` prints the system log and our logs as they grow, for recording on the laptop.
+
+**Photos:** Head-unit screenshot with ttvlive drawing (2026-12-16).
+
+<p>
+<a href="images/telemetry/2026-12-16-tele61-2026-12-16-on-the-c-1.jpg"><img src="images/telemetry/2026-12-16-tele61-2026-12-16-on-the-c-1.jpg" width="32%"></a>
+</p>
 
 ### ttview3: ttvlive keeps its window (2026-12-16, works on the car)
 
@@ -1325,6 +1466,13 @@ and empty bars only; 7 sheets with the current text styles.
   later (silent by itself while moving), the data is bunched again.
 - The Haldex pop-up was not used: still no proof of its commands in the car.
 - Open: longer drives, the iPhone connected, starting without the laptop.
+
+**Photos:** Head-unit screenshot and the ttvlive log from the smooth drive.
+
+<p>
+<a href="images/telemetry/2026-12-16-stock-map-off-and-openhaldex-1.jpg"><img src="images/telemetry/2026-12-16-stock-map-off-and-openhaldex-1.jpg" width="32%"></a>
+<a href="images/telemetry/2026-12-17-stock-map-off-and-openhaldex-2.jpg"><img src="images/telemetry/2026-12-17-stock-map-off-and-openhaldex-2.jpg" width="32%"></a>
+</p>
 
 ### tele63: the fast view starts by itself (2026-12-16, PC-tested, not on the car yet)
 
