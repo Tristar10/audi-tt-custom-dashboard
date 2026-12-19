@@ -5,7 +5,7 @@ What the dashboard tries to be, and the rules that came out of building it. The
 
 ## 1. Read it in a glance
 
-At autocross there is no time to read numbers. The three things needed mid-corner are the
+When driving hard there is no time to read numbers. The three things needed mid-corner are the
 biggest and in the middle: **gear, rpm and the shift point**.
 
 - Everything sits on the cockpit's centre line. The rev strip runs across the whole view.

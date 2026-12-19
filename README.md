@@ -11,11 +11,13 @@ Target: **MHI2_US_AU43x_P5180 / MU1462**, Nvidia Tegra MHI2, QNX 6.5. Built and 
 
 > **Works on one car.** It modifies the head unit's software. Do not install it on other firmware.
 > You need root SSH access, a parked car and stable power.
+>
+> **Showcase only, no support.** See [Support](#support) below.
 
 ## Background
 
-I drive my TT at autocross with an [OpenHaldex](https://github.com/Tristar10/OpenHaldex-S3) controller
-on the Haldex (AWD) coupling. The stock Virtual Cockpit has no shift light or shift buzzer, its rev
+My TT has an [OpenHaldex](https://github.com/Tristar10/OpenHaldex-S3) controller on the Haldex (AWD)
+coupling. The stock Virtual Cockpit has no shift light or shift buzzer, its rev
 counter is small for a quick glance, and Haldex presets, modes and lock could only be changed from a
 phone app. I wanted all of that directly in the cockpit:
 
@@ -186,6 +188,16 @@ This repository holds only my own work. It was cut out of the telemetry branch o
 keeping only the TT folder and its commits. Since 2026-12-17 it builds a dashboard-only jar: no CarPlay
 code. On a car with my CarPlay port, the CarPlay port's own jar carries the dashboard instead (both
 arrange the cockpit's picture layers, so only one of them may be installed).
+
+## Support
+
+This is a showcase of my own project. It is big, and I don't have the time to teach people how to set it
+up or use it, so I don't offer support, answer setup questions or take feature requests. You are free to
+read and use the code under the licence below.
+
+The exception is someone who is genuinely interested and willing to do the work: if you have bought the
+two LilyGo T-2CAN boards and can show me you are working to make it run on your car, get in touch and
+I will help where I can.
 
 ## Licence
 
