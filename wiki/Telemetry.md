@@ -1546,3 +1546,22 @@ launch-timer banner proposal was never approved and stays in the history only).
 - Only one of `tt-zoom.jar` (CarPlay port, dashboard included) and `tt-dash.jar` may be in the jar folder.
   The user's car keeps `tt-zoom.jar`, and car tests go on with the tele kits built from that combined jar;
   dashboard changes are made in both repositories.
+
+### tele65: start animation, moving background, mute twice (2026-12-22, PC-tested, not on the car yet)
+- **Whole animation** (Classic 9.3 s, Sport 10.3 s, Sport's drawn for the panel left of the big dial): once per MMI start,
+  when `ttvlive` comes up (about 30 s in). Until then the dashboard stays away. **Short one** (3.8 s, two lights draw
+  the frames): after a double press that switches the view on.
+- Not above 3 km/h, with the Haldex menu open, on another page or on coming back from a tab; any of these also ends
+  a running one. The shift sound and the power curves only see the real rpm, never the sweep.
+- **How:** `TeleStart` puts an order in byte 7 of the frame header (bit 0 moving background, 1 whole, 2 short, 3 go,
+  4-7 number) and rpm / 100 in one more byte at the end. `ttvlive` (`ttvstart.h`) loads the pictures one per frame on a
+  black screen, starts on "go" and answers in `/tmp/tt-view-anim`; the jar then runs the rev sweep. Order 0 = as before.
+- **Moving background:** the theme in layers, faster with the revs. If a frame takes over 25 ms in two 5 s
+  reports in a row, it stands still until the view is switched on again (the log says so).
+- **Mute twice** (within 600 ms) switches telemetry like the scroll wheel, which stays. Key 21 comes from the stock
+  classes; no car trace has shown it yet. Every mute press is logged.
+- **Switches**, at once, no restart: `look.sh start on|off`, `background moving|still`, `keys` (key trace), `mute CODE`.
+- The pictures are in `view/start.ttp` (LZ4, made by `gauges/tools/startpack.py`). They are the owner's and not in the
+  repository; without the file there is no animation and the background stands still.
+- PC checks: the opening scenes match the approved renders exactly, later frames differ slightly; every way to drop it
+  tried on the jar's logic; the live loop ran with stand-in display libraries. Not measured: speed on the car.

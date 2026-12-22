@@ -160,6 +160,7 @@ car results. **Structural** marks a change in how the system is built, not only 
 | 2026-12-16 | [Smooth on the road](wiki/Telemetry.md#stock-map-off-and-openhaldex-bluetooth-silent-smooth-on-the-road-2026-12-16-car) | Data came in bunches with the [Wi-Fi beacon](wiki/Telemetry.md#data-arrives-in-step-with-the-wi-fi-beacon-2026-12-16-cause-bluetooth-on-the-board) (board Bluetooth) and the [stock map](wiki/Telemetry.md#tele62-the-stock-map-rests-behind-the-view-2026-12-16-car-tested-this-was-the-lost-frames) kept redrawing behind; both fixed: about 47 pictures a second. |
 | 2026-12-17 | [tele63/64: starts by itself](wiki/Telemetry.md#tele64-in-the-car-2026-12-17-confirmed) | The jar starts the fast view itself; [drive 2](wiki/Telemetry.md#drive-2-on-2026-12-17-tele64-openhaldex-v1165-engine-board-v0136): 99.8 % drawn, wheel pop-up proven. |
 | 2026-12-17 | [dash1: own repository](wiki/Telemetry.md#dash1-the-dashboard-only-jar-2026-12-17-pc-checked) | **Structural:** a dashboard-only jar, separate from the CarPlay port. |
+| 2026-12-22 | [tele65: start animation](wiki/Telemetry.md#tele65-start-animation-moving-background-mute-twice-2026-12-22-pc-tested-not-on-the-car-yet) | A start animation for Classic and Sport, a moving background, and mute twice as a second toggle. Not tested in the car yet. |
 
 Next: a gap-free shift buzzer (a resident native player instead of restarting one per clip), and a fuller
 font pack for the native view.

@@ -32,7 +32,7 @@ gauges)
     # Built in a copy under /root: docker volumes on /mnt/c are slow and keep Windows line endings.
     W=/root/tt-dash-build
     rm -rf "$W"; mkdir -p "$W"
-    cp "$REPO/gauges/headunit/ttvlive.c" "$REPO/gauges/headunit/ttview.c" "$REPO/gauges/headunit/ttlink.c" "$W/"
+    cp "$REPO/gauges/headunit/ttvlive.c" "$REPO/gauges/headunit/ttview.c" "$REPO/gauges/headunit/ttvstart.h" "$REPO/gauges/headunit/ttlink.c" "$W/"
     docker run --rm -v "$W:/w" -w /w "$TAG" sh -c "
         $GCC -O2 -std=gnu99 -Wall -Wextra -Wno-unused-function -mfloat-abi=softfp ttvlive.c -lsocket -lm -o ttvlive &&
         $GCC -O2 -std=gnu99 -mfloat-abi=softfp ttlink.c -lsocket -o ttlink"

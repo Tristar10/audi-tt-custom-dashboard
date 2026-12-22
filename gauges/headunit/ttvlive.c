@@ -31,7 +31,7 @@
  *
  * Feed: datagrams "TTF1", seq (u32), part (u8), parts (u8), length (u16), then that part of the
  * payload, big-endian. parts 0 = the view is off (blank). Payload: wall ms of the rpm's arrival (u32,
- * 0 none), view, theme (signed, -1 none), font percent, spare (u8 each), slot count (u16), then each
+ * 0 none), view, theme (signed, -1 none), font percent, start animation (u8 each, ttvstart.h), slot count (u16), then each
  * visible slot: kind | bold << 3 | align << 4 | turned << 6 (u8), x y w h (s16), rgba (u32), size (u16),
  * turn in degrees (float, only when turned), TEXT: length (u8) and UTF-16 units, QUAD: 4 x (x, y) s16.
  *
@@ -169,6 +169,7 @@ static void (*glEnable)(GLenum);
 static void (*glDisable)(GLenum);
 static void (*glBlendFunc)(GLenum, GLenum);
 static void (*glGenTextures)(GLsizei, GLuint *);
+static void (*glDeleteTextures)(GLsizei, const GLuint *);
 static void (*glBindTexture)(GLenum, GLuint);
 static void (*glTexParameteri)(GLenum, GLenum, GLint);
 static void (*glTexImage2D)(GLenum, GLint, GLint, GLsizei, GLsizei, GLint, GLenum, GLenum, const void *);
@@ -231,6 +232,7 @@ static void load_gl(void *legl, void *lgl) {
     SYM(lgl, glDisable);
     SYM(lgl, glBlendFunc);
     SYM(lgl, glGenTextures);
+    SYM(lgl, glDeleteTextures);
     SYM(lgl, glBindTexture);
     SYM(lgl, glTexParameteri);
     SYM(lgl, glTexImage2D);
@@ -315,6 +317,10 @@ static void bordered(const Shelf *s, const unsigned char *px, int bpp, int w, in
 
 static int whitex, whitey;
 
+static void bg_load(void);
+static void sketch_setup(void);
+static int bg_ok;
+
 static int make_textures(void) {
     static const unsigned char white[4] = {255, 255, 255, 255};
     static const char *const themes[2] = {"theme-classic", "theme-sport"};
@@ -377,16 +383,24 @@ static int make_textures(void) {
         }
     }
     say("ttvlive: %d art pictures, GL error 0x%x\n", n, glGetError());
+    bg_load();
+    if (bg_ok) {
+        sketch_setup();
+    }
     return 0;
 }
 
 /* ---------------------------------------------------------------- drawing: triangles, batched per texture */
 
-#define MAXV 6000
+#define MAXV 12000
 #define VN 9 /* x y, u v, r g b a, e */
 static GLfloat verts[MAXV * VN];
 static int nverts, draws;
 static GLuint cur_tex;
+/* ttvstart.h: where the slot being drawn is on its way (shift, scale about a point, fade), animation time (-1 none) */
+static float g_dx, g_dy, g_s = 1, g_a = 1, g_px, g_py, anim_t = -1;
+static int anim_view, bg_on, bg_rpm;
+static void bg_draw(int view, float t);
 
 static void flush(void) {
     if (nverts) {
@@ -412,6 +426,10 @@ static void rect(const Tex *t, float x0, float y0, float x1, float y1, float u0,
     float xs[4] = {x0, x1, x0, x1}, ys[4] = {y0, y0, y1, y1}, us[4] = {u0, u1, u0, u1}, vs[4] = {v0, v0, v1, v1};
     static const int order[6] = {0, 1, 2, 2, 1, 3};
     int k;
+    r *= g_a;
+    g *= g_a;
+    b *= g_a;
+    a *= g_a;
     if (!t->id) {
         return;
     }
@@ -428,6 +446,8 @@ static void rect(const Tex *t, float x0, float y0, float x1, float y1, float u0,
             x = tn->ox + dx * tn->cs - dy * tn->sn;
             y = tn->oy + dx * tn->sn + dy * tn->cs;
         }
+        x = g_px + (x - g_px) * g_s + g_dx;
+        y = g_py + (y - g_py) * g_s + g_dy;
         q[0] = 2.0f * x / win_w - 1.0f;
         q[1] = 1.0f - 2.0f * y / win_h;
         q[2] = us[i] / t->w;
@@ -669,7 +689,11 @@ static void live_slot(const Slot *s, int first_, int theme) {
     switch (s->kind) {
     case BOX:
         if (first_ && theme >= 0 && theme < 2 && ttheme[theme].id) {
-            rect(&ttheme[theme], 0, 0, SW, SH, 0, 0, SW, SH, 0xffffffffu, 1, NULL);
+            if (bg_on) {
+                bg_draw(anim_view, anim_t);
+            } else {
+                rect(&ttheme[theme], 0, 0, SW, SH, 0, 0, SW, SH, 0xffffffffu, 1, NULL);
+            }
         } else {
             const Turn *tn = turned(s, &tb);
             float y = s->y - (tn ? s->h / 2.0f : 0); /* a turned box hangs on the middle of its start edge */
@@ -823,6 +847,8 @@ static void feed_wait(int ms) {
     select(feed_fd + 1, &s, NULL, NULL, &tv);
 }
 
+#include "ttvstart.h"
+
 /* Draws a payload; number of slots, or -1 when it is cut short. */
 static int draw_frame(const Buf *f) {
     const unsigned char *p = f->b, *end = f->b + f->n;
@@ -833,9 +859,16 @@ static int draw_frame(const Buf *f) {
     }
     theme = (signed char) p[5];
     n = u16(p + 8);
+    if (p[7]) {
+        bg_rpm = end[-1] * 100;
+    }
+    i = start_order(p[7], p[4] & 1);
     p += 10;
     glClearColor(0, 0, 0, 1);
     glClear(GL_COLOR_BUFFER_BIT);
+    if (i) {
+        return n; /* black until the animation starts */
+    }
     for (i = 0; i < n; i++) {
         Slot s;
         int k, rot;
@@ -891,8 +924,22 @@ static int draw_frame(const Buf *f) {
             }
             p += 16;
         }
+        slot_way(&s, i == 0, anim_view, anim_t);
         live_slot(&s, i == 0, theme);
     }
+    g_dx = g_dy = 0;
+    g_s = g_a = 1;
+    if (anim_t >= 0) {
+        anim_over(anim_view, anim_t);
+    }
+#ifdef VIEWTEST
+    if (dials && anim_view) {
+        dial(720, 309, 262);
+    } else if (dials) {
+        dial(231, 389, 134);
+        dial(1209, 389, 134);
+    }
+#endif
     flush();
     return n;
 }
@@ -938,6 +985,7 @@ static void gl_setup(void) {
         exit(3);
     }
     glUseProgram(prog);
+    main_prog = prog;
     glUniform1i(glGetUniformLocation(prog, "s"), 0);
     glActiveTexture(GL_TEXTURE0);
     glVertexAttribPointer(0, 2, GL_FLOAT, 0, VN * 4, verts);
@@ -999,6 +1047,38 @@ int main(int argc, char **argv) {
     if (make_textures() != 0) {
         say("glyph texture full\n");
         return 1;
+    }
+    if (!strcmp(argv[3], "-anim")) { /* -anim PREFIX FPS N OUT.raw [d]: payloads PREFIX-000.ttf ..., one per frame; d: the stock dials */
+        int k, nf = atoi(argv[6]);
+        float fps = (float) atof(argv[5]);
+        dials = argc > 8;
+        o = fopen(argv[7], "wb");
+        hidden = 0;
+        for (k = 0; k < nf; k++) {
+            char name[512];
+            FILE *f;
+            long long t0;
+            snprintf(name, sizeof name, "%s-%03d.ttf", argv[4], k);
+            f = fopen(name, "rb");
+            shown.n = f ? (int) fread(shown.b, 1, MAXP, f) : 0;
+            if (f) {
+                fclose(f);
+            }
+            test_us = 1000000 + (long long) (k * 1e6 / fps);
+            t0 = mono_us();
+            r = draw_frame(&shown);
+            glReadPixels(0, 0, 1440, 542, GL_RGBA, GL_UNSIGNED_BYTE, px);
+            if (k % 40 == 0) {
+                say("%d: %d slots %d calls %lld us, err 0x%x\n", k, r, draws, mono_us() - t0, glGetError());
+            }
+            for (y = 0; y < SH; y++) {
+                for (x = 0; x < SW; x++) {
+                    fwrite(px + 4 * ((541 - y) * SW + x), 1, 3, o);
+                }
+            }
+        }
+        fclose(o);
+        return 0;
     }
     if (!strcmp(argv[3], "-u") && argc > 6) {
         int want = atoi(argv[5]), got = 0;
@@ -1136,7 +1216,7 @@ int main(int argc, char **argv) {
     NativeWindowType native = NULL;
     void *kdwin = NULL;
     long long start, last = 0, report = 0, flag_at = 0, look = 0, leave = 0, bad_at = 0;
-    int ni = 0, nd = 0, na = 0, drawn = 0, total = 0, prev = 0, blank = 1, count = 0, seen = 0, paused = 0;
+    int fed, slows = 0, ni = 0, nd = 0, na = 0, drawn = 0, total = 0, prev = 0, blank = 1, count = 0, seen = 0, paused = 0;
     for (i = 1; i + 1 < argc; i += 2) {
         const char *o = argv[i], *v = argv[i + 1];
         if (!strcmp(o, "-d")) did = atoi(v);
@@ -1279,6 +1359,11 @@ int main(int argc, char **argv) {
             news = 1;
             say("ttvlive: no feed for 2.5 s, blank\n");
         }
+        fed = news;
+        /* the animation runs at the display's pace; the background on its own only while no rpm comes */
+        if (!news && !hidden && !leave && !paused && (start_busy() || (moving && !slow && mono_us() - last >= 30000LL))) {
+            news = 1;
+        }
         if (leave && hidden) {
             news = 0; /* the last picture stays until the jar's own view is up */
         }
@@ -1287,10 +1372,12 @@ int main(int argc, char **argv) {
         }
         if (!paused && (!news || (hidden && blank))) {
             prev = 0;
-            feed_wait(50);
+            feed_wait(!hidden && !leave && moving && !slow ? 10 : 50);
         } else {
             long long t0 = mono_us(), t1, t2;
             if (hidden) {
+                start_reset();
+                moving = slow = slows = 0;
                 draw_blank();
                 blank = 1;
             } else {
@@ -1322,7 +1409,7 @@ int main(int argc, char **argv) {
             if (prev && ni < STATS) {
                 iv[ni++] = (int) (t2 - last);
             }
-            if (!hidden && u32(shown.b) && na < STATS) {
+            if (fed && !hidden && u32(shown.b) && na < STATS) {
                 int a = (int) (wall_ms32() - u32(shown.b));
                 if (a >= 0 && a < 1000) {
                     age[na++] = a;
@@ -1346,6 +1433,13 @@ int main(int argc, char **argv) {
                 (now - start) / 1000000LL, hidden ? "view off" : "showing", feed_n - seen, drawn, d5 / 1000.0,
                 nd ? drw[nd - 1] / 1000.0 : 0.0, s5 / 1000.0, nd ? swp[nd - 1] / 1000.0 : 0.0, i5 / 1000.0, a5,
                 na ? age[na - 1] : 0, count, draws, nshape, resets, feed_lost, feed_bad, missing);
+            if (moving && !slow && !hidden && !start_busy()) { /* a frame over 25 ms twice in a row: the rpm matters more */
+                slows = nd > 20 && d5 + s5 > 25000 ? slows + 1 : 0;
+                if (slows == 2) {
+                    slow = 1;
+                    say("ttvlive: too slow with the moving background, it stands still until the view is switched on again\n");
+                }
+            }
             ni = nd = na = drawn = 0;
             missing = 0;
             seen = feed_n;

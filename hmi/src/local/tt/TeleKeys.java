@@ -50,6 +50,11 @@ final class TeleKeys extends BaseJobFilter {
     private static boolean longDone;
     private static boolean openAtDown;
 
+    /** tele65: the wheel's mute button; pressed twice it switches the view as the wheel press does. */
+    private static final File MUTE_FLASH = new File("/mnt/app/root/tt/tele-mute-code");
+    private static volatile int muteCode = 21;
+    private static int muteSeen;
+
     private TeleKeys() {
     }
 
@@ -83,6 +88,8 @@ final class TeleKeys extends BaseJobFilter {
         pass = PASS.exists();
         int c = readCode(CODE_RAM);
         toggleCode = c >= 0 ? c : readCode(CODE_FLASH);
+        int mc = readCode(MUTE_FLASH);
+        muteCode = mc >= 0 ? mc : 21;
         int[][] km = readMap(MAP_RAM);
         keymap = km.length > 0 ? km : readMap(MAP_FLASH);
     }
@@ -133,6 +140,14 @@ final class TeleKeys extends BaseJobFilter {
                 TeleLog.note(new StringBuffer("tele key ").append(k.getKeyCode()).append(' ').append(kind(id))
                     .append(dir >= 0 ? (dir == WheelButtonEvent.TURN_UP ? " up" : " down") : "")
                     .append(" terminal ").append(k.getTerminalID()).toString());
+            }
+            // tele65: mute is only looked at, the car mutes and unmutes as ever
+            if (id == KeyEvent.KEY_PRESSED && k.getKeyCode() == muteCode) {
+                if (muteSeen < 20) {
+                    muteSeen++;
+                    TeleLog.note(new StringBuffer("tele key: mute (").append(muteCode).append(") pressed").toString());
+                }
+                TeleView.mute();
             }
             // Default wheel map (TT, selftest 2026-11-24): 17 the scroll-wheel press, 20 the roll
             // (direction in the event), 15 Back. Double press of 17 switches the view, a long

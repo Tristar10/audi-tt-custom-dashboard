@@ -201,6 +201,7 @@ public final class TeleView implements Runnable {
     private static volatile String probeInfo = "-";
     private static volatile int rotGen;
     private static long lastPress;
+    private static long lastMute;
     private static long jobs;
     private static long jobMsMax;
     private static long statJobs;
@@ -339,6 +340,7 @@ public final class TeleView implements Runnable {
                     }
                 }
                 if (!show) {
+                    TeleStart.off();
                     TeleShift.live = false; // tele53
                     if (catchLive) {
                         GLIDE.reset(); // tele51: start fresh when the view comes back
@@ -357,6 +359,7 @@ public final class TeleView implements Runnable {
                     }
                 }
                 TeleFrame f;
+                boolean away = false; // tele65: waiting for the start animation
                 boolean sent = false; // tele60: this tick's layout went to ttvlive
                 if (show) {
                     for (int i = 0; i < TeleLayout.CHANNELS; i++) {
@@ -435,7 +438,12 @@ public final class TeleView implements Runnable {
                             prepareArt(f);
                         } else {
                         layout.overflow = false;
+                        away = TeleStart.step(layout, view, UI.page() == TeleLayout.PAGE_LIVE && !UI.isOpen(), now);
+                        boolean sweep = TeleStart.before(layout, now, layout.shiftRpm - 60);
                         layout.build(view, UI.page());
+                        if (sweep) {
+                            TeleStart.after(layout);
+                        }
                         if (layout.overflow && !overflowNoted) {
                             overflowNoted = true;
                             TeleLog.note("tele layout: more than 400 slots, the extra ones are dropped");
@@ -443,7 +451,7 @@ public final class TeleView implements Runnable {
                         int fkey = (small ? 1 : 0) | (UI.isOpen() ? 2 : 0) | (UI.page() << 2) | (rotGen << 4);
                         gateTexts(layout, fkey, now);
                         int rpmNow = layout.link && layout.has[TeleLayout.CH_RPM] ? (layout.val[TeleLayout.CH_RPM] + 500) / 1000 : 0;
-                        fastTick = rpmNow >= 4000 || rpmNow - lastTickRpm >= 60 || UI.isOpen();
+                        fastTick = rpmNow >= 4000 || rpmNow - lastTickRpm >= 60 || UI.isOpen() || TeleStart.busy();
                         flashNow = layout.link && rpmNow > 0 && rpmNow >= layout.shiftRpm;
                         if (rxAutoSec > 0 && layout.link && layout.has[TeleLayout.CH_SPEED]
                             && layout.val[TeleLayout.CH_SPEED] >= 15000) {
@@ -464,6 +472,9 @@ public final class TeleView implements Runnable {
                         if (TeleNat.shows() && !UI.isOpen()) {
                             f = TeleFrame.hidden();
                             f.bare = !TeleNat.over();
+                            needMore = false;
+                        } else if (away) {
+                            f = TeleFrame.hidden();
                             needMore = false;
                         } else {
                         f = TeleFrame.of(layout, fkey);
@@ -1728,6 +1739,21 @@ public final class TeleView implements Runnable {
         return on && mapNow && shownVisible;
     }
 
+    /** tele65: the mute button; two presses within 600 ms, only with the map tab on the cockpit. */
+    static void mute() {
+        long now = System.currentTimeMillis();
+        long d = now - lastMute;
+        boolean dbl = d >= 0L && d < 600L;
+        lastMute = dbl ? 0L : now;
+        if (dbl && mapNow && !UI.isOpen()) {
+            setOn(!on);
+            if (on) {
+                TeleStart.ask();
+            }
+            TeleLog.note(on ? "tele on (mute twice)" : "tele off (mute twice)");
+        }
+    }
+
     public static boolean press() {
         long now = System.currentTimeMillis();
         if (UI.isOpen()) {
@@ -1739,6 +1765,9 @@ public final class TeleView implements Runnable {
         lastPress = dbl ? 0 : now;
         if (dbl) {
             setOn(!on);
+            if (on) {
+                TeleStart.ask();
+            }
             TeleLog.note(on ? "tele on (double press)" : "tele off (double press)");
         }
         return dbl;
@@ -1777,6 +1806,7 @@ public final class TeleView implements Runnable {
         TeleOvl.on = ovl;
         TeleRef.poll(); // tele59
         TeleNat.poll(); // tele60
+        TeleStart.readSwitches(); // tele65
         if (ovl != ovlStrip) {
             ovlStrip = ovl;
             TeleLog.note(ovl ? "tele ovl: ttovl draws the lit strip, edge and dark numbers; this view leaves them out, no shadows, no HMI rest pause"

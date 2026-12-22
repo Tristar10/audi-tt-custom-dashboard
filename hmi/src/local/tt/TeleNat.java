@@ -211,7 +211,7 @@ final class TeleNat {
         buf[len++] = (byte) view;
         buf[len++] = (byte) theme;
         buf[len++] = (byte) fontPct;
-        buf[len++] = 0;
+        buf[len++] = (byte) TeleStart.order(); // tele65: start animation and moving background
         int at = len;
         len += 2;
         int n = 0;
@@ -249,6 +249,9 @@ final class TeleNat {
         }
         buf[at] = (byte) (n >> 8);
         buf[at + 1] = (byte) n;
+        // tele65: the last byte, rpm / 100 (the background runs faster with it)
+        room(1);
+        buf[len++] = (byte) (t.link && t.has[TeleLayout.CH_RPM] ? Math.max(0, Math.min(255, t.val[TeleLayout.CH_RPM] / 100000)) : 0);
     }
 
     private static void room(int more) {

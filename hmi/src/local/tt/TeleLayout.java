@@ -341,6 +341,9 @@ public final class TeleLayout {
     private final double[] pb = new double[4];
 
     private int page;
+    /** tele65: the rpm is the start sweep's, not the engine's (TeleStart). */
+    boolean intro;
+
     /**
      * The rpm at which the shift lights turn red (tele39 shift sound starts here): Classic's first red
      * light (the 5th of 6 per side, LED_STEP apart), Sport's first red arc segment (the 8th of 10, 120
@@ -356,7 +359,9 @@ public final class TeleLayout {
     private int pkNmRpm;
 
     public void build(int view, int page) {
-        dynoSample(); // every page: the curves fill in while the live page is on screen too
+        if (!intro) {
+            dynoSample(); // every page: the curves fill in while the live page is on screen too
+        }
         shiftRpm = shiftForGear();
         redRpm = view == VIEW_LARGE ? lightOn(4, LEDS_SIDE) : lightOn(7, 10);
         boolean large = view == VIEW_LARGE;

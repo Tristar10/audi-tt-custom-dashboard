@@ -35,10 +35,15 @@ final class TeleAuto {
     private static long orderAt;
     private static long startAt;
     private static int starts;
-    private static boolean came;
-    private static boolean told;
+    private static volatile boolean came;
+    private static volatile boolean told;
 
     private TeleAuto() {
+    }
+
+    /** Tick thread: ttvlive is not up yet, but this will start it. */
+    static boolean coming() {
+        return WANT.exists() && !NOT_NOW.exists() && !told && !came && BIN.exists() && PACK.exists();
     }
 
     static void tick() {
