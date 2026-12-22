@@ -1766,7 +1766,10 @@ public final class TeleView implements Runnable {
         long d = now - lastMute;
         boolean dbl = d >= 0L && d < 600L;
         lastMute = dbl ? 0L : now;
-        if (dbl && mapNow && !UI.isOpen()) {
+        if (dbl && mapNow) {
+            if (UI.isOpen()) {
+                TeleUi.post(TeleUi.CLOSE); // tele67: also from the OpenHaldex menu
+            }
             flip("mute twice");
         }
     }

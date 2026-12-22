@@ -1574,3 +1574,12 @@ launch-timer banner proposal was never approved and stays in the history only).
 - **How:** both animation bits in the order byte = close. The jar keeps the view on for 780 ms (`TeleStart.closed`), then switches it off.
 - **Ignition:** `TeleIgn` listens to the stock `DSIPowerManagement` clamp signal (terminal 15), so a short stop with the MMI
   still up counts too; dips under 2 s do not. Not seen on the car yet; without it the MMI's start counts.
+
+### tele67: the gear picks the animation, fade-out on every double press (2026-12-22, PC-tested, not on the car yet)
+Replaces tele66's "once per ignition" rule.
+- **P or N:** the whole one, every time the view comes on; it ends when the car moves off. **In gear, also while driving:** the
+  short one, now 2.9 s and without the rev sweep: the lights draw the outline, then the live values come in. The lever is
+  channel 31 (5 P, 7 N), else the gear (channel 13), else the speed.
+- Until `ttvlive` is up after the MMI's start the view stays away, now also while driving.
+- **Fade-out** 1.2 s, also in the middle of a start animation (that one runs on and goes dark). Mute twice also works with the
+  OpenHaldex menu open.
