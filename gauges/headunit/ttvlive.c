@@ -862,7 +862,7 @@ static int draw_frame(const Buf *f) {
     if (p[7]) {
         bg_rpm = end[-1] * 100;
     }
-    i = start_order(p[7], p[4] & 1);
+    i = start_order(p[7], p[4] & 1, theme < 0);
     p += 10;
     glClearColor(0, 0, 0, 1);
     glClear(GL_COLOR_BUFFER_BIT);
@@ -931,6 +931,9 @@ static int draw_frame(const Buf *f) {
     g_s = g_a = 1;
     if (anim_t >= 0) {
         anim_over(anim_view, anim_t);
+    }
+    if (shade > 0) {
+        black(shade);
     }
 #ifdef VIEWTEST
     if (dials && anim_view) {

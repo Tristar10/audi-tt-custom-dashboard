@@ -6,9 +6,11 @@ import java.io.File;
  * tele65: when the dashboard's start animation plays, and the rev sweep at its end. ttvlive draws the
  * animation (gauges/headunit/ttvstart.h); this class only asks for it in the frames it gets anyway.
  *
- *   whole   once per MMI start, when the view first comes on. Until ttvlive is up (about 30 s) this
+ *   whole   once per ignition (TeleIgn), when the view first comes on: by itself after the MMI's start, or
+ *           with the first double press if it could not play then. Until ttvlive is up (about 30 s) this
  *           view stays away, so that the dashboard comes on with the animation
- *   short   after a double press that switches the view on: the lights draw the frames
+ *   short   after every other double press that switches the view on: the lights draw the frames, twice as fast
+ *   close   after a double press that switches it off: the same backwards, into black; then the view goes
  *
  * Never while the car moves (over 3 km/h), with the OpenHaldex menu open, on another page or on coming
  * back from another tab. Any of these also ends one that runs: the dashboard is there at once. The
@@ -37,6 +39,13 @@ final class TeleStart {
     /** The whole one is only for the first moments after the MMI's start. */
     private static final long FIRST = 60000L;
 
+    /** The short one's clock runs this much faster (FAST in ttvstart.h). */
+    private static final int FAST = 2;
+    /** The closing takes 700 ms in ttvlive. */
+    private static final long CLOSE = 780L;
+    /** After the ignition comes on with the MMI already up: the cockpit has its own start first. */
+    private static final long SETTLE = 3000L;
+
     private static final int NONE = 0;
     private static final int WAIT = 1;
     private static final int PLAY = 2;
@@ -44,9 +53,15 @@ final class TeleStart {
     private static volatile long askedAt;
     private static boolean wanted = true;
     private static boolean moves = true;
-    private static boolean first = true;
-    private static long bootAt;
-    private static int state;
+    /** The view has not come up by itself yet since the ignition. */
+    private static volatile boolean first = true;
+    /** The whole one has not played since the ignition. */
+    private static volatile boolean fresh = true;
+    private static volatile long ignAt;
+    private static volatile long closeAsked;
+    private static volatile long closeFrom;
+    private static volatile long bootAt;
+    private static volatile int state;
     private static int number;
     private static boolean whole;
     private static int view;
@@ -73,6 +88,46 @@ final class TeleStart {
         askedAt = System.currentTimeMillis();
     }
 
+    /** TeleIgn: the ignition came on. */
+    static void ignition() {
+        ignAt = System.currentTimeMillis();
+        bootAt = 0L; // the wait for the first one counts from here
+        fresh = true;
+        first = true;
+    }
+
+    /** Key thread: switch off with the closing animation? False: switch off at once. */
+    static boolean close() {
+        if (!wanted || state != NONE || !TeleNat.shows() || TeleNat.over()) {
+            return false;
+        }
+        closeFrom = 0L;
+        closeAsked = System.currentTimeMillis();
+        return true;
+    }
+
+    /** Key thread: pressed again while it closes: the view stays. */
+    static boolean cancel() {
+        boolean c = closeAsked != 0L;
+        closeAsked = 0L;
+        return c;
+    }
+
+    /** Tick thread, every tick. True once: the closing is over, switch the view off now. */
+    static boolean closed(long now) {
+        if (closeAsked == 0L) {
+            return false;
+        }
+        if (closeFrom == 0L) {
+            closeFrom = now;
+            number = number % 15 + 1;
+        }
+        if (TeleNat.shows() && now >= closeFrom && now - closeFrom < CLOSE) {
+            return false;
+        }
+        return cancel();
+    }
+
     /** The view is not on screen. */
     static void off() {
         drop("the view is off");
@@ -87,6 +142,9 @@ final class TeleStart {
 
     private static void begin(boolean all, int v, long now) {
         number = number % 15 + 1;
+        if (all) {
+            fresh = false;
+        }
         whole = all;
         view = v;
         at = now;
@@ -104,6 +162,8 @@ final class TeleStart {
         String no = !wanted ? "switched off" : !live ? "menu or another page" : !l.themed ? "no theme"
             : TeleNat.over() ? "over the HMI layer" : l.has[TeleLayout.CH_SPEED] && l.val[TeleLayout.CH_SPEED] > 3000 ? "the car moves" : null;
         long asked = askedAt;
+        // a running engine counts more than the signal
+        boolean ign = !TeleIgn.off() || (l.link && l.has[TeleLayout.CH_RPM] && l.val[TeleLayout.CH_RPM] > 300000);
         if (state != NONE) {
             askedAt = 0L;
             if (no != null) {
@@ -113,11 +173,11 @@ final class TeleStart {
             } else if (!TeleNat.running()) {
                 drop("ttvlive is gone");
             }
-        } else if (first) {
+        } else if (first && ign && asked == 0L && (ignAt == 0L || now - ignAt >= SETTLE || now < ignAt)) {
             if (no != null || now - bootAt > FIRST || !(TeleNat.running() || TeleAuto.coming())) {
                 first = false;
                 if (no != null) {
-                    TeleLog.note(new StringBuffer("tele start: none at the MMI's start, ").append(no).toString());
+                    TeleLog.note(new StringBuffer("tele start: not by itself, ").append(no).toString());
                 }
             } else if (TeleNat.running()) {
                 first = false;
@@ -127,10 +187,17 @@ final class TeleStart {
                 return true;
             }
         }
-        if (state == NONE && !first && asked != 0L) {
+        if (state == NONE && asked != 0L) {
+            boolean all = fresh && ign;
+            if (all && no == null && !TeleNat.running() && TeleAuto.coming() && now >= asked && now - asked < FIRST) {
+                return true; // the first one waits for ttvlive
+            }
             askedAt = 0L;
-            if (no == null && TeleNat.running() && now - asked < 3000L && now >= asked) {
-                begin(false, v, now);
+            if (ign) {
+                first = false;
+            }
+            if (no == null && TeleNat.running() && now >= asked && now - asked < (all ? FIRST : 3000L)) {
+                begin(all, v, now);
             }
         }
         if (state == WAIT) {
@@ -157,20 +224,22 @@ final class TeleStart {
     }
 
     static boolean busy() {
-        return state != NONE;
+        return state != NONE || closeAsked != 0L;
     }
 
     /** The byte for ttvlive (ttvstart.h). */
     static int order() {
         int b = moves ? 1 : 0;
-        if (state != NONE) {
+        if (closeAsked != 0L && closeFrom != 0L) {
+            b |= 6 | number << 4;
+        } else if (state != NONE) {
             b |= (whole ? 2 : 4) | (go ? 8 : 0) | number << 4;
         }
         return b;
     }
 
     private static int time(long now) {
-        return (int) (now - at) + (whole ? view == TeleLayout.VIEW_SMALL ? -SPORT : 0 : SHORT);
+        return whole ? (int) (now - at) - (view == TeleLayout.VIEW_SMALL ? SPORT : 0) : (int) (now - at) * FAST + SHORT;
     }
 
     /** Before TeleLayout.build, after the shift sound has seen the real rpm. True: call after() too. */

@@ -1565,3 +1565,12 @@ launch-timer banner proposal was never approved and stays in the history only).
   repository; without the file there is no animation and the background stands still.
 - PC checks: the opening scenes match the approved renders exactly, later frames differ slightly; every way to drop it
   tried on the jar's logic; the live loop ran with stand-in display libraries. Not measured: speed on the car.
+
+### tele66: whole animation once per ignition, fast one after, closing animation (2026-12-22, PC-tested, not on the car yet)
+- **Whole one** the first time the view comes on after the ignition: by itself at the MMI's start, or, if the car was rolling
+  then, at the first double press while standing. **Every other time** the fast one: the same ending at twice the speed (1.9 s).
+- **Closing** (0.7 s) on a double press off: the fast one backwards into black, then the view goes. Also while driving. Pressed
+  again meanwhile, the view stays; switched off during a start animation, it goes at once.
+- **How:** both animation bits in the order byte = close. The jar keeps the view on for 780 ms (`TeleStart.closed`), then switches it off.
+- **Ignition:** `TeleIgn` listens to the stock `DSIPowerManagement` clamp signal (terminal 15), so a short stop with the MMI
+  still up counts too; dips under 2 s do not. Not seen on the car yet; without it the MMI's start counts.

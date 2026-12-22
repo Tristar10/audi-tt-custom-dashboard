@@ -3,7 +3,7 @@
  *
  * The jar decides (TeleStart): the payload's spare byte asks for an animation and says when to go.
  *   bit 0 the background moves; bit 1 the whole animation, bit 2 only its end (the lights draw the
- *   frames); bit 3 go; bits 4-7 the animation's number, never 0. If the byte is not 0, the payload's last
+ *   frames, FAST times as fast); both: the closing, the same backwards into black; bit 3 go; bits 4-7 the animation's number, never 0. If the byte is not 0, the payload's last
  *   byte is the rpm / 100 (the background runs faster with it).
  * A new number: the pictures are loaded, the screen stays black. At "go" the clock starts and
  * /tmp/tt-view-anim says "NUMBER play", or "NUMBER no" if it cannot be shown; the jar runs its rev sweep by that.
@@ -693,7 +693,11 @@ static void anim_over(int view, float t) {
 /* ---------------------------------------------------------------- the jar's order */
 
 #define T_SHORT 5.49f /* where the short one starts */
-enum { ST_NONE, ST_LOAD, ST_WAIT, ST_PLAY, ST_DONE };
+#define FAST 2.0f     /* and how much faster it runs (TeleStart) */
+#define CLOSE_S 0.70f /* the closing, from T_OUT back to where the lights set off */
+#define T_OUT (T_DASH + 0.80f)
+enum { ST_NONE, ST_LOAD, ST_WAIT, ST_PLAY, ST_CLOSE, ST_SHUT, ST_DONE };
+static float shade; /* the closing: this much black over all */
 static int st_state, st_no, st_view, st_short, st_step, st_frames, st_worst;
 static long long st_from, st_last;
 static int moving, slow; /* the background: the jar wants it to move; this unit cannot keep up */
@@ -709,16 +713,16 @@ static void answer(const char *what) {
 }
 static void start_reset(void) { /* the view is off, or the jar has dropped it */
     if (st_state != ST_NONE) {
-        if (st_state != ST_DONE) say("ttvlive: start animation %d dropped\n", st_no);
+        if (st_state != ST_DONE && st_state != ST_SHUT) say("ttvlive: start animation %d dropped\n", st_no);
         start_free();
     }
     st_state = ST_NONE; st_no = 0;
 }
 /* Something has to be drawn again although the feed is quiet. */
-static int start_busy(void) { return st_state == ST_LOAD || st_state == ST_WAIT || st_state == ST_PLAY; }
+static int start_busy(void) { return st_state == ST_LOAD || st_state == ST_WAIT || st_state == ST_PLAY || st_state == ST_CLOSE; }
 
 /* The order byte, once per drawn frame. 1 = keep the screen black. */
-static int start_order(int b, int view) {
+static int start_order(int b, int view, int plain) {
     long long now = now_us();
     static long long tick; float dt = tick ? (now - tick) / 1e6f : 0;
     int up = 0;
@@ -726,12 +730,12 @@ static int start_order(int b, int view) {
     if (dt < 0 || dt > 0.5f) dt = 0;
     moving = (b & 1) && bg_ok;
     anim_view = view; g_late = view ? 1.00f : 0;
-    anim_t = -1;
+    anim_t = -1; shade = 0;
     if (!(b & 6)) start_reset();
     else if (b >> 4 != st_no || view != st_view) {
         start_reset();
-        st_no = b >> 4; st_view = view; st_short = b >> 2 & 1; st_step = 0; st_state = st_short ? ST_WAIT : ST_LOAD;
-        if (!bg_ok || !sk_prog) { st_state = ST_DONE; answer("no"); }
+        st_no = b >> 4; st_view = view; st_short = b >> 2 & 1; st_step = 0; st_state = (b & 6) == 6 ? ST_CLOSE : st_short ? ST_WAIT : ST_LOAD;
+        if (st_state != ST_CLOSE && (!bg_ok || !sk_prog)) { st_state = ST_DONE; answer("no"); }
         st_from = now;
     }
     if (st_state == ST_LOAD) {
@@ -741,7 +745,7 @@ static int start_order(int b, int view) {
     if (st_state == ST_WAIT && (b & 8)) { st_state = ST_PLAY; st_from = st_last = now = now_us(); st_frames = st_worst = 0; answer("play"); }
     if (st_state == ST_PLAY) {
         int d = (int) (now - st_last);
-        anim_t = (now - st_from) / 1e6f + (st_short ? T_SHORT + g_late : 0);
+        anim_t = (now - st_from) / 1e6f * (st_short ? FAST : 1) + (st_short ? T_SHORT + g_late : 0);
         if (d > st_worst) st_worst = d;
         st_last = now; st_frames++;
         if (anim_t >= T_END) {
@@ -749,9 +753,14 @@ static int start_order(int b, int view) {
             start_free(); anim_t = -1; st_state = ST_DONE;
         } else up = anim_t > T_DASH + 0.4f && anim_t < T_END - 0.55f;
     }
+    if (st_state == ST_CLOSE) { /* without the pictures it only goes dark */
+        float p = (now - st_from) / 1e6f / CLOSE_S;
+        if (p >= 1) { say("ttvlive: view closed\n"); start_free(); st_state = ST_SHUT; }
+        else { if (bg_ok && !plain) anim_t = T_OUT - p * (T_OUT - T_RING); shade = plain || !bg_ok ? p : ph(p, 0.62f, 0.97f); }
+    }
     bg_on = anim_t >= 0 || (moving && !slow);
     { static float run; float want = anim_t >= 0 ? (float) up : cl((bg_rpm - 1500) / 5000.0f); run += (want - run) * fminf(1, dt * 4); bgt += dt; bgp += (1 + 5 * run) * dt; }
     if (bgt > 3600) bgt = 0; /* the clock stays fine enough; the pattern jumps once an hour */
     if (bgp > 3600) bgp = 0;
-    return start_busy() && st_state != ST_PLAY;
+    return st_state == ST_LOAD || st_state == ST_WAIT || st_state == ST_SHUT;
 }

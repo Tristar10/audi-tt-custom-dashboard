@@ -301,6 +301,10 @@ public final class TeleView implements Runnable {
                         mapNow = false;
                     }
                 }
+                if (TeleStart.closed(now)) { // tele66
+                    setOn(false);
+                }
+                TeleIgn.poll(now);
                 TeleLink.want(on && !demo);
                 TeleBeep.poll(now);
                 TeleSound.poll(now);
@@ -1739,6 +1743,23 @@ public final class TeleView implements Runnable {
         return on && mapNow && shownVisible;
     }
 
+    /** tele66: on with the start animation, off with the closing one (the tick then switches off). */
+    private static void flip(String how) {
+        String s;
+        if (TeleStart.cancel()) {
+            s = "tele stays on (";
+        } else if (on && mapNow && TeleStart.close()) {
+            s = "tele off, closing (";
+        } else {
+            setOn(!on);
+            if (on) {
+                TeleStart.ask();
+            }
+            s = on ? "tele on (" : "tele off (";
+        }
+        TeleLog.note(s.concat(how).concat(")"));
+    }
+
     /** tele65: the mute button; two presses within 600 ms, only with the map tab on the cockpit. */
     static void mute() {
         long now = System.currentTimeMillis();
@@ -1746,11 +1767,7 @@ public final class TeleView implements Runnable {
         boolean dbl = d >= 0L && d < 600L;
         lastMute = dbl ? 0L : now;
         if (dbl && mapNow && !UI.isOpen()) {
-            setOn(!on);
-            if (on) {
-                TeleStart.ask();
-            }
-            TeleLog.note(on ? "tele on (mute twice)" : "tele off (mute twice)");
+            flip("mute twice");
         }
     }
 
@@ -1764,11 +1781,7 @@ public final class TeleView implements Runnable {
         boolean dbl = now - lastPress < 450L;
         lastPress = dbl ? 0 : now;
         if (dbl) {
-            setOn(!on);
-            if (on) {
-                TeleStart.ask();
-            }
-            TeleLog.note(on ? "tele on (double press)" : "tele off (double press)");
+            flip("double press");
         }
         return dbl;
     }
