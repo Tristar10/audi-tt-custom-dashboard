@@ -442,7 +442,7 @@ public final class TeleView implements Runnable {
                             prepareArt(f);
                         } else {
                         layout.overflow = false;
-                        away = TeleStart.step(layout, view, UI.isOpen(), UI.page() == TeleLayout.PAGE_LIVE, now);
+                        away = TeleStart.step(layout, view, UI.isOpen(), now);
                         boolean sweep = TeleStart.before(layout, now, layout.shiftRpm - 60);
                         layout.build(view, UI.page());
                         if (sweep) {

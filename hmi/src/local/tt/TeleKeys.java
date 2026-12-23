@@ -177,7 +177,7 @@ final class TeleKeys extends BaseJobFilter {
                     }
                     downAt = 0;
                     longDone = false;
-                } else if (code == 20 && id == KeyEvent.KEY_TURNED && TeleView.isOn()) {
+                } else if (code == 20 && id == KeyEvent.KEY_TURNED && TeleView.showing()) {
                     TeleUi.post(dir == WheelButtonEvent.TURN_UP ? TeleUi.UP : TeleUi.DOWN);
                 } else if (code == 15 && id == KeyEvent.KEY_PRESSED && TeleView.uiOpen()) {
                     TeleUi.post(TeleUi.BACK);

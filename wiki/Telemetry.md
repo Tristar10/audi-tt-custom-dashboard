@@ -1603,3 +1603,12 @@ The user drove tele67: the animations work, but the ending was missing. Two phon
 - **Moving background only at standstill.** When the car moves off it runs out and fades into the still picture in 0.9 s.
 - **Classic layout:** the shift lights stay; the rev strip shares its top line with their frame, its arms are flatter and
   everything below is 12 px lower, so nothing overlaps and the strip clears both stock dials.
+
+### tele69: the long animation in P and N on every page (2026-12-23, PC-tested, not on the car yet)
+User on tele68: no long animation any more after a menu theme was installed. The theme (pictures only) was not the cause:
+the dashboard stood on the Haldex page, and tele68 played the whole animation only on the main page.
+- **Every page:** P or N = whole, all else = short, whatever page is up.
+- **Stray rolls:** the wheel's roll reached the page switch whenever telemetry was on, also from other MMI menus; the page then
+  changed on the way back. Now only while the view is on screen.
+- **Late lever:** after the MMI's start the first animation waits up to 8 s for the engine board's lever position (channel 31 or
+  13) while the map shows; tele68 took the short one. A rolling car does not wait.

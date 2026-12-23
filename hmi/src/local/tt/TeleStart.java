@@ -8,7 +8,7 @@ import java.io.File;
  *
  * The view coming on plays one of two: by itself after the MMI's start or the ignition (TeleIgn; until ttvlive
  * is up, about 30 s, this view stays away), and on a double press.
- *   whole   only when the lever is known to be in P or N, on the live page
+ *   whole   only when the lever is known to be in P or N, on every page (tele69)
  *   short   always else, at any speed: the lights draw the frames, the values come in live, no rev sweep.
  *           A whole one that runs when the lever leaves P or N, or the car rolls, turns into it (tele68)
  *   close   a double press off: the short one backwards into black, or whatever plays fades out; then the view goes
@@ -74,6 +74,9 @@ final class TeleStart {
     private static long readAt;
     /** The last lever position the boards sent (5 P, 6 R, 7 N, 8 D, 9 S, 14 manual), 0 = none yet. */
     private static int lever;
+    /** tele69: after the MMI's start the engine board may join later than ttvlive: so long (ms) the first one waits for the lever. */
+    private static final long LEVER = 8000L;
+    private static long leverFrom;
     private static long standAt;
     private static boolean stands;
 
@@ -173,7 +176,7 @@ final class TeleStart {
     }
 
     /** Before the layout is built. True: this view must not show itself now. */
-    static boolean step(TeleLayout l, int v, boolean menu, boolean live, long now) {
+    static boolean step(TeleLayout l, int v, boolean menu, long now) {
         if (bootAt == 0L || now < bootAt || now - bootAt > 86400000L * 365L) {
             bootAt = now; // the clock may jump once, when the car sets it
         }
@@ -189,7 +192,7 @@ final class TeleStart {
             standAt = now;
         }
         stands = standAt != 0L && now - standAt >= 500L;
-        boolean all = live && parked(l);
+        boolean all = parked(l);
         long asked = askedAt;
         // a running engine counts more than the signal
         boolean ign = !TeleIgn.off() || (l.link && l.has[TeleLayout.CH_RPM] && l.val[TeleLayout.CH_RPM] > 300000);
@@ -216,7 +219,17 @@ final class TeleStart {
                 if (no != null) {
                     TeleLog.note(new StringBuffer("tele start: not by itself, ").append(no).toString());
                 }
+                leverFrom = 0L;
+            } else if (TeleNat.running() && lever == 0 && !l.has[TeleLayout.CH_GEAR]
+                && !(l.has[TeleLayout.CH_SPEED] && l.val[TeleLayout.CH_SPEED] > 3000)
+                && (leverFrom == 0L || now < leverFrom || now - leverFrom < LEVER)) {
+                if (leverFrom == 0L || now < leverFrom) {
+                    leverFrom = now;
+                    TeleLog.note("tele start: waiting for the lever");
+                }
+                return true;
             } else if (TeleNat.running()) {
+                leverFrom = 0L;
                 first = false;
                 askedAt = 0L;
                 begin(all, v, now);
