@@ -220,10 +220,15 @@ public final class TeleLayout {
     static final int[] TP_X = {64, 335, 1067, 1376};
     // User 2026-11-24: the flat middle fatter (68 px), lower so the shift lights above it can be
     // taller too; everything under the strip moved down by D_Y. The slopes taper from 28 px.
-    static final int[] TP_Y = {266, 170, 170, 266};
+    /**
+     * tele68 (user 2026-12-23: the shift lights' frame and the rev strip's overlapped): everything in
+     * Classic under the shift lights sits this much lower; the lights stay.
+     */
+    static final int DOWN = 12;
+    static final int[] TP_Y = {236 + DOWN, 170 + DOWN, 170 + DOWN, 236 + DOWN};
     static final int HALF_MIN = 14;
     static final int HALF_MAX = 34;
-    private static final int D_Y = 26;
+    private static final int D_Y = 26 + DOWN;
     private static final int SLOPE_PIECES = 10;
     private static final int MID_RPM = 3000;
     // Shift lights: LEDS_SIDE per side under the tab bar, lighting from both ends towards the
@@ -646,17 +651,17 @@ public final class TeleLayout {
             // car sideways, nose to the right; gauge and stats to its right; the gear small in the corner
             // 2026-11-25 (user): the car toward the middle with the torque share at its tail
             // (rear) and nose (front); stats with the actual lock on the right; the gear bottom left
-            drivetrain(452, 228, 384, 196, true);
+            drivetrain(452, 228 + DOWN, 384, 196, true);
             torqueSplit();
-            hxStats(924, 232, 1058, 26, 46, true);
-            gearGlyph(408, 388, 34, gc); // bottom left, under the rear share
+            hxStats(924, 232 + DOWN, 1058, 26, 46, true);
+            gearGlyph(408, 388 + DOWN, 34, gc); // bottom left, under the rear share
             return;
         }
         if (pwPage) {
             // readouts left, the dyno sheet right; the gear small bottom left as on the Haldex page
-            powerReadouts(440, 232, 54, 82);
-            dynoSheet(646, 240, 1040, 398, 15, true);
-            gearGlyph(408, 388, 34, gc);
+            powerReadouts(440, 232 + DOWN, 54, 82);
+            dynoSheet(646, 240 + DOWN, 1040, 398 + DOWN, 15, true);
+            gearGlyph(408, 388 + DOWN, 34, gc);
             return;
         }
         // Left of the notch: rpm, and the driver's inputs under it: accelerator (green) and brake
@@ -695,16 +700,16 @@ public final class TeleLayout {
         int segN = 24;
         int pitch = 8; // tele23: narrower, clear of the speedometer
         int bx = 866;
-        int by = 278;
+        int by = 278 + DOWN;
         int bh = 46;
         int bwAll = segN * pitch - 2;
         int range = BOOST_MAX - BOOST_MIN;
         int zeroSeg = segN * (0 - BOOST_MIN) / range;
         int lvl = link ? (int) Math.round(segN * (clamp(kpa, BOOST_MIN, BOOST_MAX) - BOOST_MIN) / (double) range)
             : zeroSeg;
-        icon(bx - 2, 236, 30, TeleIcons.TURBO, boosting ? BOOST_FILL : ICONC, true);
-        fastText(bx + 38, 228, 40, false, LEFT, boosting ? WHITE : vc, ok(CH_BOOST) ? boost(kpa) : "-", true);
-        text(bx + bwAll, 246, 16, true, RIGHT, GREY, boostPsi ? "PSI" : "BAR", true);
+        icon(bx - 2, 236 + DOWN, 30, TeleIcons.TURBO, boosting ? BOOST_FILL : ICONC, true);
+        fastText(bx + 38, 228 + DOWN, 40, false, LEFT, boosting ? WHITE : vc, ok(CH_BOOST) ? boost(kpa) : "-", true);
+        text(bx + bwAll, 246 + DOWN, 16, true, RIGHT, GREY, boostPsi ? "PSI" : "BAR", true);
         for (int i = 0; i < segN; i++) {
             int v = BOOST_MIN + range * (2 * i + 1) / (2 * segN);
             boolean on = link && (i >= zeroSeg ? i < lvl : i >= lvl);
@@ -780,7 +785,7 @@ public final class TeleLayout {
         int c = ready ? LAUNCH_GO : LAUNCH_AMBER;
         boolean pulse = (now / 125) % 2 == 0;
         int cx = large ? 720 : 250;
-        int cy = large ? 312 : 282; // Classic: the state line stays above the temperature row
+        int cy = large ? 312 + DOWN : 282; // Classic: the state line stays above the temperature row
         int w = large ? 640 : 380;
         int h = large ? 80 : 70;
         int sk = large ? 22 : 18;

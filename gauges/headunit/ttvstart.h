@@ -7,33 +7,32 @@
  *   byte is the rpm / 100 (the background runs faster with it).
  * A new number: the pictures are loaded, the screen stays black. At "go" the clock starts and
  * /tmp/tt-view-anim says "NUMBER play", or "NUMBER no" if it cannot be shown; the jar runs its rev sweep by that.
+ * tele68: the clock never skips: a picture that takes longer than STEP counts as STEP. "NUMBER dash" when the
+ * frames switch on, "NUMBER done" at the end. All pictures are touched once behind the black before the start, as
+ * the display unit fetches a picture at its first use. The background moves only while bit 0 is set (the car
+ * stands); then it runs out and fades into the still picture, which costs no more than before tele65.
  * The pictures come from start.ttp next to the pack (LZ4); without it all is as before.
  *
  * Times t in seconds from the start of the whole animation.
  */
-#define AW 1024
-#define AH 724
 #define T_S2 0.95f
 #define T_S3 1.85f
 #define T_GO 2.77f
 #define T_BAND 2.91f
-static float g_late; /* Sport shows the girls first, then the card: this much later */
-#define T_CARD (T_BAND + 1.14f) /* Sport: the card shuts over the girls */
-#define T_VS (T_BAND + 0.62f + 0.13f + g_late) /* the second name lands against the first */
-#define T_HIT (5.35f + g_late)
-#define T_MEET (6.33f + g_late) /* the lights meet; the empty frames glow for a moment */
-#define T_RING (5.51f + g_late) /* the lights set off round the empty frames */
-#define T_DASH (6.68f + g_late) /* they meet: the frames switch on */
-#define T_END (9.32f + g_late)
-static Tex tsketch, tartw, tbase, tbase2, tdecal, tdoor, tring[2], tbg[2];
+#define T_HIT 5.35f
+#define T_MEET 6.33f /* the lights meet; the empty frames glow for a moment */
+#define T_RING 5.51f /* the lights set off round the empty frames */
+#define T_DASH 6.68f /* they meet: the frames switch on */
+#define T_END 9.32f
+static Tex tsketch, tartw, tdecal, tdoor, tring[2], tbg[2];
 static const struct { const char *name; int x, y, w, h; } LAY[] = {
     {"ly-pink", 0, 0, 296, 317},
     {"ly-white", 1189, 0, 251, 348},
     {"ly-rail", 371, 91, 699, 57},
-    {"ly-stripl", 44, 113, 676, 189},
-    {"ly-stripr", 720, 113, 675, 189},
-    {"ly-panel", 334, 117, 748, 325},
-    {"ly-chibi", 308, 224, 827, 88},
+    {"ly-stripl", 46, 125, 674, 160},
+    {"ly-stripr", 720, 125, 673, 160},
+    {"ly-panel", 334, 129, 748, 325},
+    {"ly-chibi", 308, 236, 827, 88},
     {"ly-sport", 0, 4, 550, 460},
 };
 enum { L_PINK, L_WHITE, L_RAIL, L_STRIPL, L_STRIPR, L_PANEL, L_CHIBI, L_SPORT, NLAY };
@@ -244,36 +243,62 @@ static void bg_load(void) {
     if (!ok) { for (i = 0; i < 2; i++) { drop_tex(&tring[i]); drop_tex(&tbg[i]); } for (i = 0; i < NLAY; i++) drop_tex(&tlay[i]); }
     bg_ok = ok;
 }
-static unsigned char *base_px;
 static void start_free(void) {
     flush(); cur_tex = 0;
-    drop_tex(&tsketch); drop_tex(&tartw); drop_tex(&tbase); drop_tex(&tbase2); drop_tex(&tdecal); drop_tex(&tdoor);
-    free(base_px); base_px = NULL;
+    drop_tex(&tsketch); drop_tex(&tartw); drop_tex(&tdecal); drop_tex(&tdoor);
 }
+#define LVM 20 /* the pictures reach this far past the top and bottom, for the drift */
+struct Slat { short a, b, x, kind; }; /* left and right edge, place in the sheet (-1 plain), 4 pink, 5 blue */
+#define LVW0 1338
+static const struct Slat SLAT0[] = {
+    {-572, -152, 2, 0},
+    {-152, 20, 426, 1},
+    {20, 152, -1, 4},
+    {152, 318, 602, 2},
+    {318, 448, -1, 5},
+    {448, 1012, 772, 3},
+};
+static const short MARK0[6][6] = {
+    {567, 132, 87, 88, 1, 1},
+    {538, 240, 89, 88, 90, 1},
+    {875, 134, 65, 84, 181, 1},
+    {837, 242, 85, 84, 248, 1},
+    {501, 350, 104, 73, 335, 1},
+    {795, 358, 106, 54, 1, 91},
+};
+#define LVW1 598
+static const struct Slat SLAT1[] = {
+    {-572, -360, 2, 1},
+    {-360, -262, -1, 4},
+    {-262, -138, 218, 2},
+    {-138, -38, -1, 5},
+    {-38, 212, 346, 3},
+};
+static const short MARK1[6][6] = {
+    {181, 145, 65, 66, 1, 1},
+    {158, 229, 67, 66, 68, 1},
+    {412, 147, 48, 62, 137, 1},
+    {383, 231, 63, 62, 187, 1},
+    {123, 336, 79, 56, 252, 1},
+    {344, 342, 81, 41, 333, 1},
+};
 /* One picture a call, so that the feed and the switch file are served in between. 1 = go on, 0 = failed. */
 static int start_load(int view, int k) {
-    unsigned char *p; int i, c;
     switch (k) {
     case 0: return load_tex(&tsketch, "in-sketch", 1024, 1024);
-    case 1: return load_tex(&tartw, "in-art", AW, AH);
-    case 2:
-        base_px = art_px(view ? "in-sv0" : "in-vs0", AW, AH);
-        if (!base_px) return 0;
-        tbase = texture(base_px, AW, AH);
-        return !glGetError();
-    case 3: return load_tex(&tbase2, view ? "in-sv1" : "in-vs1", AW, AH);
-    default: /* the names and logos, and the whole card for the break */
-        p = art_px(view ? "in-svparts" : "in-vsparts", AW, AH);
-        if (!p) return 0;
-        tdecal = texture(p, AW, AH);
-        for (i = 0; i < AW * AH * 4; i += 4) for (c = 0; c < 4; c++) base_px[i + c] = (unsigned char) (p[i + c] + (base_px[i + c] * (255 - p[i + 3]) + 127) / 255);
-        free(p);
-        tdoor = texture(base_px, AW, AH);
-        free(base_px); base_px = NULL;
-        return !glGetError();
+    case 1: return load_tex(&tartw, view ? "in-lv1a" : "in-lv0a", view ? LVW1 : LVW0, 542 + 2 * LVM);
+    case 2: return load_tex(&tdecal, view ? "in-lv1p" : "in-lv0p", 512, 256); /* the names and marks */
+    default: return load_tex(&tdoor, view ? "in-lv1d" : "in-lv0d", 1440, 542); /* all of it, for the break */
     }
 }
-#define LOADS 5
+static void black(float a) { fill4(0, 0, al(0, a), 1440, 0, al(0, a), 0, 542, al(0, a), 1440, 542, al(0, a)); }
+/* Every picture of the ending once, too faint to see: the display unit has them ready when the glass breaks. */
+static void warm(int view) {
+    const Tex *t[] = {&tdoor, &tdecal, &tartw, &tsketch, &tbg[view], &tring[0], &tring[1], &tlay[0], &tlay[1], &tlay[2], &tlay[3], &tlay[4], &tlay[5], &tlay[6], &tlay[7]}; int i;
+    for (i = 0; i < (int) (sizeof t / sizeof t[0]); i++) { Pt a = {0, 0, 0, 0, 0xFFFFFF01u}, b = {64, 0, 1, 0, 0xFFFFFF01u}, c = {0, 64, 0, 1, 0xFFFFFF01u}, d = {64, 64, 1, 1, 0xFFFFFF01u}; q4(t[i], a, b, c, d); }
+    black(1); flush();
+}
+#define LOADS 4
 static GLuint main_prog;
 static float gauss(float d, float w) { d /= w; return expf(-d * d); }
 static unsigned grey(float v, float r, float g, float b) { return ((unsigned) (cl(v * r) * 255) << 24) | ((unsigned) (cl(v * g) * 255) << 16) | ((unsigned) (cl(v * b) * 255) << 8) | 255; }
@@ -287,7 +312,6 @@ static void dust(float t, float vx, float a) {
     }
     g_add = 0;
 }
-static void black(float a) { fill4(0, 0, al(0, a), 1440, 0, al(0, a), 0, 542, al(0, a), 1440, 542, al(0, a)); }
 
 /* ---- the emblem draws itself in light ---- */
 #define SKW 1024.0f
@@ -381,107 +405,62 @@ static void opening(int view, float t) {
     { float bar = 46 * (1 - eout(ph(t, T_BAND, T_BAND + 0.3f))); fill4(0, 0, 255, 1440, 0, 255, 0, bar, 255, 1440, bar, 255); fill4(0, 542 - bar, 255, 1440, 542 - bar, 255, 0, 542, 255, 1440, 542, 255); }
 }
 
-/* ---- the art panels ---- */
-typedef struct { const Tex *t; float cx, cy, u, v, z; } View; /* texel (u, v) sits on (cx, cy), z pixels per texel */
-static float cut[2] = {500, 930};
-static View bv[3];
-static void bands_setup(int view, float t) { /* the speed lines jump between two drawings; once it breaks the card is one picture */
-    const Tex *door = t >= T_HIT ? &tdoor : t < T_HIT - 0.06f && ((int) (t * 14) & 1) ? &tbase2 : &tbase;
-    float z = 1 + 0.06f * ph(t, T_BAND, T_HIT), sl = 14 * ph(t, T_BAND, T_HIT); int i;
-    View c[3] = {{&tartw, 360, 205, 512, 392, 1.12f}, {door, 715, 271, 512, 362, 0.80f}, {&tartw, 1084, 146, 700, 212, 1.28f}};
-    View s[3] = {{&tartw, 222, 170, 512, 398, 1.36f}, {&tartw, 262, 352, 728, 238, 1.50f}, {door, 240, 271, 512, 362, 0.75f}}; /* Sport: the girls on either side of the slash, then the card over both */
-    for (i = 0; i < 3; i++) { bv[i] = view ? s[i] : c[i]; if (bv[i].t != door) bv[i].z *= z; if (bv[i].t != door) bv[i].cx += i ? -sl : sl; }
-    if (t > T_VS && t < T_HIT) { float h = 1 - ph(t, T_VS, T_VS + 0.32f); for (i = 0; i < 3; i++) { bv[i].cx += 11 * h * sinf(t * 95); bv[i].cy += 9 * h * cosf(t * 81); } } /* everything shakes */
-    cut[0] = view ? 9000 : 500; cut[1] = view ? 9001 : 930;
+/* ---- the livery: slanted slats of picture and colour; everything is measured in u = x + SK y - 570 ---- */
+#define SK (140 / 542.0f)
+static float ux(float u, float y) { return 570 - SK * y + u; }
+/* the stretch u0..u1 of a slat, slid along its slant by d */
+static void slatq(const Tex *t, const struct Slat *s, float W, float d, float drift, unsigned c0, unsigned c1) {
+    float dx = -SK * d; int k; Pt q[4];
+    for (k = 0; k < 4; k++) {
+        float y = k >> 1 ? 542 : 0, u = k & 1 ? s->b : s->a;
+        q[k].x = ux(u, y) + dx; q[k].y = y + d; q[k].c = k >> 1 ? c1 : c0;
+        q[k].u = t ? (s->x + (k & 1 ? s->b - s->a : 0)) / W : (whitex + 1.0f) / ATLAS; q[k].v = t ? (y + LVM + drift) / (542 + 2 * LVM) : (whitey + 1.0f) / ATLAS;
+    }
+    q4(t ? t : &fixed.t, q[0], q[1], q[2], q[3]);
 }
-static Pt onart(int b, float x, float y, float dx, float dy, unsigned c) {
-    const View *w = &bv[b]; Pt p;
-    p.x = x + dx; p.y = y + dy; p.u = (w->u + (x - w->cx) / w->z) / AW; p.v = (w->v + (y - w->cy) / w->z) / AH; p.c = c;
-    return p;
-}
-#define SL 70.0f
-static float edgex(int i, float y) { return cut[i] + SL * (1 - 2 * y / 542); }
-struct Part { float a, b, t; int from; };
-static const struct Part PART_C[] = { /* top and bottom in the picture, start, where from: 0 the eye, 1 left, 2 right */
-    {88.3f, 315.8f, 0.42f, 1},
-    {353.3f, 573.3f, 0.62f, 2},
-    {28.3f, 85.8f, 0.90f, 0},
-    {580.8f, 638.3f, 0.99f, 0},
-    {640.8f, 695.8f, 1.08f, 0},
-};
-static const struct Part PART_S[] = { /* the same for Sport's card */
-    {163.3f, 350.0f, 0.42f, 1},
-    {351.3f, 547.3f, 0.62f, 2},
-    {127.3f, 162.0f, 0.90f, 0},
-    {551.3f, 594.0f, 1.02f, 0},
-};
-/* KAF comes in from her girl's side, KAFU from hers, they clash along the slash, the logos are stamped on. */
-static void parts(int view, float t) {
-    const View *w = &bv[view ? 2 : 1]; int k, i, e, n = view ? 4 : 5; const struct Part *PART = view ? PART_S : PART_C; float hw = view ? 420 : 270;
-    for (k = 0; k < n; k++) {
-        float t0 = T_BAND + g_late + PART[k].t, p = ph(t, t0, t0 + 0.13f), q0 = 1 - p, hit = t > t0 + 0.13f ? 1 - ph(t, t0 + 0.13f, t0 + 0.45f) : 0, big = PART[k].from ? 0 : 2.4f, z = 1 + big * q0 * q0 + 0.07f * hit * hit, sx = PART[k].from == 1 ? -620 : PART[k].from == 2 ? 620 : 0;
-        float m = (PART[k].a + PART[k].b) / 2, hh = (PART[k].b - PART[k].a) / 2, um = 512 - (m - 362) * 140 / 542, x = w->cx + (um - w->u) * w->z, y = w->cy + (m - w->v) * w->z; Pt q[4];
+static void uband(float a, float b, unsigned ca, unsigned cb) { fill4(ux(a, 0), 0, ca, ux(b, 0), 0, cb, ux(a, 542), 542, ca, ux(b, 542), 542, cb); }
+static void bands(int view, float t) {
+    static const float AT[2][6] = {{0.00f, 0.14f, 0.34f, 0.22f, 0.44f, 0.07f}, {0.00f, 0.30f, 0.16f, 0.42f, 0.08f, 0}};
+    static const float MT[6] = {0.74f, 0.86f, 0.98f, 1.10f, 1.30f, 1.42f};
+    const struct Slat *S = view ? SLAT1 : SLAT0; const short (*M)[6] = view ? MARK1 : MARK0; int n = view ? 5 : 6, i, k, e; float W = view ? LVW1 : LVW0, hit = 0, ox, oy, h;
+    for (i = 0; i < n; i++) if (S[i].kind > 3) { float l = T_BAND + AT[view][i] + 0.20f; if (t > l) { h = 1 - ph(t, l, l + 0.26f); if (h > hit) hit = h; } } /* a colour slat lands: all shakes */
+    ox = 6 * hit * sinf(t * 95); oy = 5 * hit * cosf(t * 81);
+    for (i = 0; i < n; i++) {
+        float t0 = T_BAND + AT[view][i], p = ph(t, t0, t0 + 0.30f), dir = i & 1 ? 1 : -1, d = dir * 640 * (1 - eout(p)), fl = (S[i].kind > 3 ? 0.34f : 0.26f) * (1 - ph(t, t0 + 0.12f, t0 + 0.34f)), dr = dir * 16 * (1 - ph(t, t0, T_HIT - 0.20f)); unsigned c0, c1, f = al(0xFFFFFF00u, fl); struct Slat s = S[i];
         if (p <= 0) continue;
-        for (e = p < 1 && sx != 0 ? 3 : 0; e >= 0; e--) { /* three fading copies behind a part that flies in */
-            float off = sx * (q0 * q0 + e * 0.10f * q0), a = e ? 0.30f - 0.07f * e : cl(p * 2);
-            for (i = 0; i < 4; i++) { float du = (i & 1 ? hw : -hw) - (i >> 1 ? hh : -hh) * 140 / 542, dv = i >> 1 ? hh : -hh; q[i].x = x + off + du * w->z * z; q[i].y = y + dv * w->z * z; q[i].u = (um + du) / AW; q[i].v = (m + dv) / AH; q[i].c = al(0xFFFFFF00u, a); }
+        c0 = s.kind == 4 ? 0xE8328AFFu : s.kind == 5 ? 0x2B55F0FFu : ~0u; c1 = s.kind == 4 ? 0xA3126AFFu : s.kind == 5 ? 0x1424A0FFu : ~0u;
+        slatq(s.kind > 3 ? NULL : &tartw, &s, W, d + oy, dr, c0, c1);
+        if (fl > 0) slatq(NULL, &s, W, d + oy, 0, f, f);
+    }
+    for (i = 1; i < n; i++) { /* the white edges run down once both sides stand */
+        float t0 = T_BAND + fmaxf(AT[view][i], AT[view][i - 1]) + 0.20f, p = eout(ph(t, t0, t0 + 0.22f)), y1 = 542 * p, u = S[i].a, gl = 1 - ph(t, t0 + 0.1f, t0 + 0.5f);
+        if (p <= 0) continue;
+        if (gl > 0) { g_add = 1; line(ux(u, 0) + ox, 0, ux(u, y1) + ox, y1, 22, al(u < 200 ? 0xFF6FAE00u : 0x2FC8FF00u, 0.7f * gl)); g_add = 0; }
+        line(ux(u, 0) + ox, 0, ux(u, y1) + ox, y1, 4, 0xF4F6FBFFu);
+    }
+    for (k = 0; k < 6; k++) { /* the names drop down their slat one by one, the marks fade in after them */
+        float t0 = T_BAND + MT[k], ch = k < 4, p = ph(t, t0, t0 + (ch ? 0.16f : 0.34f)), q0 = 1 - p, f = ch ? 1 - ph(t, t0 + 0.13f, t0 + 0.42f) : 0, z = 1 + (ch ? 0.10f * f * f * (p >= 1) : 0), cx = M[k][0] + M[k][2] / 2.0f, cy = M[k][1] + M[k][3] / 2.0f; Pt q[4];
+        if (p <= 0) continue;
+        for (e = ch && p < 1 ? 2 : 0; e >= 0; e--) {
+            float d = ch ? -230 * (q0 * q0 + e * 0.13f * q0) : 12 * q0 * q0, a = e ? 0.30f - 0.08f * e : ch ? cl(p * 1.8f) : p;
+            for (i = 0; i < 4; i++) { q[i].x = cx + ox - SK * d + (i & 1 ? 0.5f : -0.5f) * M[k][2] * z; q[i].y = cy + oy + d + (i >> 1 ? 0.5f : -0.5f) * M[k][3] * z; q[i].u = (M[k][4] + (i & 1) * M[k][2]) / 512.0f; q[i].v = (M[k][5] + (i >> 1) * M[k][3]) / 256.0f; q[i].c = al(0xFFFFFF00u, a); }
             q4(&tdecal, q[0], q[1], q[2], q[3]);
         }
-        if (hit > 0) { g_add = 1; for (i = 0; i < 4; i++) q[i].c = al(0xFFFFFF00u, 0.8f * hit * hit); q4(&tdecal, q[0], q[1], q[2], q[3]); g_add = 0; }
+        if (f > 0 && p >= 1) { g_add = 1; glow(cx, cy, 78, 70, al(k < 2 ? 0xFFB0D400u : 0x8FD8FF00u, 0.55f * f * f)); g_add = 0; }
     }
-    { float h = t > T_VS ? 1 - ph(t, T_VS, T_VS + 0.50f) : 0, run = 1.5f * eout(ph(t, T_VS, T_VS + 0.30f)); int b = view ? 0 : 1; /* the clash: light tears along the slash between the names, both ways from the middle, sparks fly off it */
-      if (h > 0) { g_add = 1;
-          for (i = 0; i < 48; i++) { float u0 = -10 + 1044 * i / 48.0f, u1 = u0 + 1044 / 48.0f, x0 = w->cx + (u0 - w->u) * w->z, x1 = w->cx + (u1 - w->u) * w->z, y0 = w->cy + (570 - 440 * (u0 + 10) / 1044 - w->v) * w->z, y1 = w->cy + (570 - 440 * (u1 + 10) / 1044 - w->v) * w->z, d = fabsf(i - 23.5f) / 24, l = d < run ? h * (0.55f + 0.45f * gauss(d - run, 0.25f)) : 0;
-              if (l <= 0 || (b && x0 < edgex(b - 1, y0)) || x1 > edgex(b, y1)) continue;
-              line(x0, y0, x1, y1, 46 * h, al(0xFF7FC400u, 0.75f * l)); line(x0, y0, x1, y1, 9, al(0xFFFFFF00u, l)); }
-          for (i = 0; i < 26; i++) { float s = rnd(i * 7) - 0.5f, dir = i & 1 ? 1 : -1, tt = 1 - h, v = 160 + 420 * rnd(i * 7 + 1), px = w->cx + s * 400 * w->z / 0.8f, py = w->cy - 9 - s * 168 * w->z / 0.8f, vx = v * (rnd(i * 7 + 2) - 0.5f) * 1.4f, vy = dir * v * 0.7f, X = px + vx * tt, Y = py + vy * tt; line(X, Y, X - vx * 0.09f, Y - vy * 0.09f, 4 * h, al(i & 1 ? 0xFF8CC000u : 0x8CE8FF00u, h)); }
-          for (i = 0; i < 1; i++) fill4(0, 0, al(0xFFFFFF00u, 0.14f * h * h * h), 1440, 0, al(0xFFFFFF00u, 0.14f * h * h * h), 0, 542, al(0xFFFFFF00u, 0.14f * h * h * h), 1440, 542, al(0xFFFFFF00u, 0.14f * h * h * h));
-          g_add = 0; } }
+    { float p = ph(t, T_BAND + 1.62f, T_BAND + 2.16f), a = 0.34f * sinf(3.14159f * p); /* one light across the whole car side */
+      if (a > 0) { float R = view ? 300 : 1000, u = -640 + (R + 760) * p; g_add = 1; uband(u - 120, u, 0xFFFFFF00u, al(0xFFFFFF00u, a)); uband(u, u + 26, al(0xFFFFFF00u, a), 0xFFFFFF00u); g_add = 0; } }
 }
-static float slashy(float x) { return 262 - 0.4215f * (x - 240); }
-/* one side of the slash (0 above, 1 below) with the picture of view b, slid along the slash by d */
-static void half(int side, int b, float d, float fl) {
-    float dx = d, dy = -0.4215f * d; int k; float X[4] = {-60, 660, -60, 660}, Y[4]; Pt q[4]; unsigned f = al(0xFFFFFF00u, fl);
-    Y[0] = side ? slashy(-60) : -10; Y[1] = side ? slashy(660) : -10; Y[2] = side ? 552 : slashy(-60); Y[3] = side ? 552 : slashy(660);
-    for (k = 0; k < 4; k++) q[k] = onart(b, X[k], Y[k], dx, dy, ~0u);
-    q4(bv[b].t, q[0], q[1], q[2], q[3]);
-    if (fl > 0) fill4(X[0] + dx, Y[0] + dy, f, X[1] + dx, Y[1] + dy, f, X[2] + dx, Y[2] + dy, f, X[3] + dx, Y[3] + dy, f);
-}
-static void bands_sport(float t) { /* pink above from the left, white below from the right; the card shuts over them the same way */
-    float p = ph(t, T_BAND, T_BAND + 0.28f), q = ph(t, T_BAND + 0.16f, T_BAND + 0.44f), c = ph(t, T_CARD, T_CARD + 0.24f), e = ph(t, T_BAND + 0.40f, T_BAND + 0.58f);
-    if (c < 1) {
-        if (p > 0) half(0, 0, -760 * (1 - eout(p)), 0.45f * (1 - ph(t, T_BAND + 0.18f, T_BAND + 0.5f)));
-        if (q > 0) half(1, 1, 760 * (1 - eout(q)), 0.45f * (1 - ph(t, T_BAND + 0.34f, T_BAND + 0.66f)));
-        if (e > 0) { float x = -60 + 720 * eout(e); line(-60, slashy(-60), x, slashy(x), 20, al(0xFF6FAE00u, 0.8f)); line(-60, slashy(-60), x, slashy(x), 6, al(0xFFFFFF00u, 1)); }
-    }
-    if (c > 0) { half(0, 2, -760 * (1 - eout(c)), 0); half(1, 2, 760 * (1 - eout(c)), 0);
-        if (c >= 1) { float h = 1 - ph(t, T_CARD + 0.24f, T_CARD + 0.42f); g_add = 1; line(-60, slashy(-60), 660, slashy(660), 60 * h, al(0xFF7FC400u, 0.7f * h)); g_add = 0; } }
-    parts(1, t);
-}
-static void bands(int view, float t) {
-    static const float at[2][3] = {{0.0f, 0.24f, 0.12f}, {0.24f, 0.0f, 0.12f}};
-    int b;
-    if (view) { bands_sport(t); return; }
-    for (b = 0; b < 3; b++) {
-        float at_ = at[view][b], p = ph(t, T_BAND + at_, T_BAND + at_ + 0.30f), dy = (b == 1 ? 600 : -600) * (1 - eout(p)), dx = -dy * 2 * SL / 542, fl = 0.45f * (1 - ph(t, T_BAND + at_ + 0.18f, T_BAND + at_ + 0.5f));
-        float tl = b ? edgex(b - 1, 0) : -80, tr = b < 2 ? edgex(b, 0) : 1520, bl = b ? edgex(b - 1, 542) : -80, br = b < 2 ? edgex(b, 542) : 1520; unsigned f = al(0xFFFFFF00u, fl);
-        if (p <= 0) continue;
-        q4(bv[b].t, onart(b, tl, 0, dx, dy, ~0u), onart(b, tr, 0, dx, dy, ~0u), onart(b, bl, 542, dx, dy, ~0u), onart(b, br, 542, dx, dy, ~0u));
-        fill4(tl + dx, dy, f, tr + dx, dy, f, bl + dx, 542 + dy, f, br + dx, 542 + dy, f);
-    }
-    for (b = 0; b < 2; b++) {
-        float p = ph(t, T_BAND + 0.45f, T_BAND + 0.62f), y1 = 542 * eout(p); unsigned c = b ? 0x66DBFF00u : 0xFF548F00u;
-        if (p <= 0) continue;
-        line(edgex(b, 0), 0, edgex(b, y1), y1, 16, al(c, 0.75f)); line(edgex(b, 0), 0, edgex(b, y1), y1, 4, al(0xFFFFFF00u, 1));
-    }
-    parts(view, t);
-}
+/* once it breaks it is one picture */
+static Pt onart(float x, float y, unsigned c) { Pt p; p.x = x; p.y = y; p.u = cl(x / 1440); p.v = cl(y / 542); p.c = c; return p; }
 
 /* ---- the background, taken apart ---- */
 static float bgp, bgt; /* turn phase, clock */
+static float g_deco = 1; /* rings, marks, stripes: how much of them */
+static float mv, still_a; /* 1 the background moves, 0 it is the still picture; how much of that lies over it now */
 static float fade_at(int view, float x, float y) { /* as Theme.mask */
     float a = view ? 40 : 330, b = view ? 450 : 1090, c = view ? 100 : 118, d = view ? 432 : 425, dx = fmaxf(0, fmaxf(a - x, x - b)) / 90, dy = fmaxf(0, fmaxf(c - y, y - d)) / 40, r = fminf(1, hypotf(dx, dy));
-    return 0.55f * (0.12f + 0.88f * r * r * (3 - 2 * r));
+    return g_deco * 0.55f * (0.12f + 0.88f * r * r * (3 - 2 * r));
 }
 static void ringset(int view, float cx, float cy, float z, float rot, unsigned c, float a) {
     int k, i, j, m;
@@ -516,8 +495,8 @@ static void run_light(const float (*p)[2], int n, float s, float len, unsigned c
         at += l;
     }
 }
-static const float F_PANEL[][2] = {{720, 216}, {1070, 216}, {1070, 412}, {1052, 430}, {370, 430}, {370, 234}, {388, 216}, {720, 216}};
-static const float F_STRIP[][2] = {{720, 124}, {1067, 124}, {1387, 243}, {1366, 292}, {1067, 216}, {720, 216}, {335, 216}, {74, 292}, {53, 243}, {335, 124}, {720, 124}};
+static const float F_PANEL[][2] = {{720, 228}, {1070, 228}, {1070, 424}, {1052, 442}, {370, 442}, {370, 246}, {388, 228}, {720, 228}};
+static const float F_STRIP[][2] = {{720, 136}, {1067, 136}, {1383, 223}, {1370, 273}, {1067, 228}, {720, 228}, {335, 228}, {71, 273}, {58, 223}, {335, 136}, {720, 136}};
 static const float F_RAIL[][2] = {{720, 102}, {1058, 102}, {1058, 136}, {382, 136}, {382, 102}, {720, 102}};
 static const float F_SPORT[][2] = {{541, 106}, {215, 106}, {194, 98}, {176, 84}, {93, 113}, {40, 145}, {19, 169}, {16, 184}, {28, 275}, {57, 373}, {74, 409}, {96, 440}, {124, 452}, {155, 455}, {490, 455}, {465, 404}, {451, 349}, {449, 290}, {458, 235}, {478, 185}, {507, 140}, {541, 106}};
 #define NF(f) ((int) (sizeof f / sizeof f[0]))
@@ -531,13 +510,15 @@ static void bg_draw(int view, float t) { /* t < 0: settled */
     static const int TN[4] = {5, 4, 4, 4};
     const Tex *b = &tbg[view];
     if (t >= 0 && t < T_HIT) return;
+    g_deco = t < 0 ? 1 : ph(t, T_DASH, T_DASH + 0.6f); /* nearly black before; the time belongs to the glass and the lights */
     /* the still pattern floats slowly; a wave of light crosses its blocks */
     dx = 9 * sinf(bgt * 0.33f) - 14 * (1 - in); dy = 5 * cosf(bgt * 0.27f);
     { Pt p = {-16 + dx, -8 + dy, 0, 0, w}, q = {1456 + dx, -8 + dy, 1, 0, w}, r = {-16 + dx, 550 + dy, 0, 1, w}, s = {1456 + dx, 550 + dy, 1, 1, w}; q4(b, p, q, r, s); }
     sweep = fmodf(bgt * 420, 2600) - 400; g_add = 1;
-    for (i = 0; i < 2; i++) { float x0 = sweep + (i ? 0 : -190), x1 = x0 + 190; float X[4] = {x0 + 90, x1 + 90, x0 - 90, x1 - 90}; Pt q[4]; if (x1 < -100 || x0 > 1540) continue;
-        for (k = 0; k < 4; k++) { float y = k > 1 ? 550 : -8; q[k].x = X[k]; q[k].y = y; q[k].u = (X[k] - dx + 16) / 1472; q[k].v = (y - dy + 8) / 558; q[k].c = al(0xFFFFFF00u, ((k & 1) ^ i) ? 0.95f : 0); } q4(b, q[0], q[1], q[2], q[3]); }
+    for (i = 0; i < 2 && g_deco > 0; i++) { float x0 = sweep + (i ? 0 : -190), x1 = x0 + 190; float X[4] = {x0 + 90, x1 + 90, x0 - 90, x1 - 90}; Pt q[4]; if (x1 < -100 || x0 > 1540) continue;
+        for (k = 0; k < 4; k++) { float y = k > 1 ? 550 : -8; q[k].x = X[k]; q[k].y = y; q[k].u = (X[k] - dx + 16) / 1472; q[k].v = (y - dy + 8) / 558; q[k].c = al(0xFFFFFF00u, ((k & 1) ^ i) ? 0.95f * g_deco : 0); } q4(b, q[0], q[1], q[2], q[3]); }
     g_add = 0;
+    if (g_deco > 0) {
     /* hazard stripes run */
     { float off = fmodf(bgp * 26, 28); for (i = -2; i < 53; i++) for (j = 0; j < 3; j++) { float y1 = 464 - j * 13.34f, y0 = y1 - 13.34f, x = i * 28 + off, xa = x + j * 13.34f, xb = xa + 13.34f, l = in * 1500; if (x > l) continue;
         fill4(xb, y0, al(0x1E46E000u, 0.55f * fade_at(view, xb, y0)), xb + 14, y0, al(0x1E46E000u, 0.55f * fade_at(view, xb + 14, y0)), xa, y1, al(0x1E46E000u, 0.55f * fade_at(view, xa, y1)), xa + 14, y1, al(0x1E46E000u, 0.55f * fade_at(view, xa + 14, y1))); } }
@@ -546,10 +527,11 @@ static void bg_draw(int view, float t) { /* t < 0: settled */
     ringset(view, 140, 150, 0.4f + 0.6f * in, bgp * 0.22f + 2.2f * (1 - in), 0x2FD4FF00u, 0.62f); ringset(view, 1330, 430, (0.4f + 0.6f * in) * 0.82f, -bgp * 0.26f - 2.2f * (1 - in), 0x2FD4FF00u, 0.48f); ringset(view, 560, 470, 0.57f, bgp * 0.3f, 0xE8F0FF00u, 0.20f);
     { float r = fmodf(bgt * 0.30f, 1); ripple(view, 1330, 430, 30 + 330 * r, 0x2FD4FF00u, 1.1f * (1 - r) * (1 - r)); r = fmodf(bgt * 0.30f + 0.5f, 1); ripple(view, 140, 150, 40 + 330 * r, 0x2FD4FF00u, 1.1f * (1 - r) * (1 - r)); }
     /* pulses on the circuit traces */
-    for (i = 0; i < 4; i++) { float p[7][2]; for (k = 0; k < TN[i]; k++) { p[k][0] = TR[i][2 * k] + dx; p[k][1] = TR[i][2 * k + 1] + dy; } run_light((const float (*)[2]) p, TN[i], fmodf(bgt * 150 + i * 170, 620), 80, 0x2FD4FF00u, 3.5f, 0.55f); }
+    for (i = 0; i < 4; i++) { float p[7][2]; for (k = 0; k < TN[i]; k++) { p[k][0] = TR[i][2 * k] + dx; p[k][1] = TR[i][2 * k + 1] + dy; } run_light((const float (*)[2]) p, TN[i], fmodf(bgt * 150 + i * 170, 620), 80, 0x2FD4FF00u, 3.5f, 0.55f * g_deco); }
     /* the x marks drift, turn and twinkle */
     for (i = 0; i < (int) (sizeof XM / sizeof XM[0]); i++) { float n = XM[i].s / 16, x = fmodf(XM[i].x + 2960 - bgp * 14 * n, 1480) - 20, y = XM[i].y + 4 * sinf(bgt * 0.6f + i), r = XM[i].s * 0.62f, an = 0.785f + 0.5f * sinf(bgt * 0.5f + i * 1.7f), c = r * cosf(an), s = r * sinf(an), a = XM[i].a * fade_at(view, x, y) * (0.75f + 0.9f * powf(0.5f + 0.5f * sinf(bgt * 1.3f + i * 2.4f), 4)) * in; unsigned q = al(XM[i].wh ? 0xE8F0FF00u : 0x2FD4FF00u, a);
         line(x - c, y - s, x + c, y + s, 1.7f, q); line(x + s, y - c, x - s, y + c, 1.7f, q); }
+    }
     /* the housings: dark until the lights that run round them meet (frames_trace), then on at once */
     {
         float a = t < 0 ? 1 : ph(t, T_DASH - 0.03f, T_DASH + 0.10f), fl = t < 0 ? 0 : (t > T_DASH - 0.03f) * (1 - ph(t, T_DASH, T_DASH + 0.45f)), po = t < 0 ? 1 : eout(ph(t, T_DASH, T_DASH + 0.7f)), d = 2 * sinf(bgt * 0.5f);
@@ -607,7 +589,6 @@ static void corner(int i, int j, float *x, float *y) {
     float jx = i > 0 && i < GX ? (rnd(i * 31 + j * 57 + 9) - 0.5f) * 95 : 0, jy = j > 0 && j < GY ? (rnd(i * 71 + j * 13 + 4) - 0.5f) * 85 : 0;
     *x = -40 + 1520.0f * i / GX + jx; if (anim_view) *x = -40 + (*x + 40) * 0.46f; *y = -20 + 582.0f * j / GY + jy;
 }
-static int band_of(float x, float y) { return anim_view ? 2 : x < edgex(0, y) ? 0 : x < edgex(1, y) ? 1 : 2; }
 #define GCX (anim_view ? 240 : 720)
 static void cracks(float t) {
     float r = 950 * eout(ph(t, T_HIT - 0.20f, T_HIT)); int i, j, k;
@@ -625,7 +606,7 @@ static void cracks(float t) {
 static void shards(float t) {
     int i, j, h, k;
     for (j = 0; j < GY; j++) for (i = 0; i < GX; i++) for (h = 0; h < 2; h++) {
-        float c[4][2], v[3][2], mx, my, d, dl, p, a, s, dx, dy, r, cs, sn, g; int id = (j * GX + i) * 2 + h, b; Pt q[3];
+        float c[4][2], v[3][2], mx, my, d, dl, p, a, s, dx, dy, r, cs, sn, g; int id = (j * GX + i) * 2 + h; Pt q[3];
         static const int pick[2][2][3] = {{{0, 1, 3}, {0, 3, 2}}, {{0, 1, 2}, {1, 3, 2}}};
         corner(i, j, &c[0][0], &c[0][1]); corner(i + 1, j, &c[1][0], &c[1][1]); corner(i, j + 1, &c[2][0], &c[2][1]); corner(i + 1, j + 1, &c[3][0], &c[3][1]);
         for (k = 0; k < 3; k++) { v[k][0] = c[pick[(i + j) & 1][h][k]][0]; v[k][1] = c[pick[(i + j) & 1][h][k]][1]; }
@@ -637,12 +618,11 @@ static void shards(float t) {
         r = (rnd(id * 5 + 3) - 0.5f) * 5.0f * p; cs = cosf(r) * s; sn = sinf(r) * s;
         g = cosf(p * (3 + 5 * rnd(id * 5 + 4))); /* flips: foreshortened in x */
         if (p == 0) g = 1;
-        b = band_of(mx, my);
         for (k = 0; k < 3; k++) {
             float ox = (v[k][0] - mx) * g, oy = v[k][1] - my;
-            q[k] = onart(b, v[k][0], v[k][1], 0, 0, al(0xFFFFFF00u, a)); q[k].x = mx + dx + ox * cs - oy * sn; q[k].y = my + dy + ox * sn + oy * cs;
+            q[k] = onart(v[k][0], v[k][1], al(0xFFFFFF00u, a)); q[k].x = mx + dx + ox * cs - oy * sn; q[k].y = my + dy + ox * sn + oy * cs;
         }
-        tri(bv[b].t, &q[0], &q[1], &q[2]);
+        tri(&tdoor, &q[0], &q[1], &q[2]);
         if (p > 0) { float gl = 0.55f * a * powf(fabsf(sinf(p * 9 + id)), 6) + 0.10f * a;
             for (k = 0; k < 3; k++) { q[k].u = (whitex + 1.0f) / ATLAS; q[k].v = (whitey + 1.0f) / ATLAS; q[k].c = al(k ? 0xBFE6FF00u : 0xFFFFFF00u, k ? gl * 0.4f : gl); }
             tri(&fixed.t, &q[0], &q[1], &q[2]);
@@ -657,9 +637,10 @@ static void slot_way(const Slot *s, int first_, int view, float t) {
     if (first_ || t < 0) return;
     if (s->kind == TEXT) { cx = s->x; cy = s->y + s->size / 2.0f; }
     if (view == 0) {
+        if (cy > 137) cy -= 12; /* tele68 */
         if (s->kind == STRIP) { where = 0; }
         else if (cy < 137 && cx > 380 && cx < 1060) { where = 5; d = fabsf(cx - GCX) / 330 * 0.22f; }
-        else if (cy > 190 && cx > 590 && cx < 850 && cy < 370) { where = 4; g_px = 720; g_py = 290; d = 0.10f; }
+        else if (cy > 190 && cx > 590 && cx < 850 && cy < 370) { where = 4; g_px = 720; g_py = 302; d = 0.10f; }
         else if (cy > 370 && cx > 370 && cx < 1070) { where = 3; d = 0.15f + (cx - 380) / 700 * 0.25f; }
         else if (cy > 200 && cx >= 370 && cx <= 590) { where = 1; d = 0.10f + (cy - 200) / 170 * 0.15f; }
         else if (cy > 200 && cx >= 850 && cx <= 1070) { where = 2; d = 0.10f + (cy - 200) / 170 * 0.15f; }
@@ -682,10 +663,10 @@ static void anim_over(int view, float t) {
     if (t < T_HIT) {
         black(1);
         if (t < T_BAND + 0.75f) { if (view) opening_sport(t); else opening(view, t); }
-        bands_setup(view, t); bands(view, t);
+        bands(view, t);
         if (t > T_HIT - 0.20f) cracks(t);
         if (view) fill4(596, 0, 255, 1440, 0, 255, 596, 542, 255, 1440, 542, 255); /* behind the dial and right of it: nothing */
-    } else { if (tdoor.id) { bands_setup(view, T_HIT); shards(t); } frames_trace(view, t); }
+    } else { if (tdoor.id) shards(t); frames_trace(view, t); }
     f = t < T_HIT ? 0 : 0.32f * (1 - ph(t, T_HIT, T_HIT + 0.18f));
     if (f > 0) { unsigned c = al(0xF2F8FF00u, f); { float R = view ? 596 : 1440; fill4(0, 0, c, R, 0, c, 0, 542, c, R, 542, c); } }
 }
@@ -700,6 +681,9 @@ static void anim_over(int view, float t) {
 enum { ST_NONE, ST_LOAD, ST_WAIT, ST_PLAY, ST_CLOSE, ST_SHUT, ST_DONE };
 static float shade; /* the closing: this much black over all */
 static float cl_t, cl_rate; /* closed in the middle of an animation: it runs on from here and fades (cl_t < 0: the usual closing) */
+#define STEP 60000 /* us: a picture never counts for more */
+static float st_t, st_worst_t; /* the running animation's clock; where its slowest picture was */
+static int st_warm, st_told, st_slowed;
 static int st_state, st_no, st_view, st_short, st_step, st_frames, st_worst;
 static long long st_from, st_last;
 static int moving, slow; /* the background: the jar wants it to move; this unit cannot keep up */
@@ -707,11 +691,10 @@ static const char *animfile = "/tmp/tt-view-anim";
 static long long test_us = -1; /* PC: the clock */
 static long long now_us(void) { return test_us >= 0 ? test_us : mono_us(); }
 
-static void answer(const char *what) {
-    char tmp[512]; FILE *f;
-    snprintf(tmp, sizeof tmp, "%s.new", animfile);
-    f = fopen(tmp, "w");
-    if (f) { fprintf(f, "%d %s\n", st_no, what); fclose(f); rename(tmp, animfile); }
+static void answer(const char *what) { /* straight into the file, in one write: /tmp on the car cannot rename (tele67 wrote NAME.new, the jar never saw it) */
+    FILE *f = fopen(animfile, "w"); int ok = 0;
+    if (f) { ok = fprintf(f, "%d %s\n", st_no, what) > 0; if (fclose(f)) ok = 0; }
+    if (!ok) say("ttvlive: cannot write %s\n", animfile);
 }
 static void start_reset(void) { /* the view is off, or the jar has dropped it */
     if (st_state != ST_NONE) {
@@ -720,6 +703,7 @@ static void start_reset(void) { /* the view is off, or the jar has dropped it */
     }
     st_state = ST_NONE; st_no = 0;
 }
+static int bg_live(void) { return mv > 0 || (moving && !slow); }
 /* Something has to be drawn again although the feed is quiet. */
 static int start_busy(void) { return st_state == ST_LOAD || st_state == ST_WAIT || st_state == ST_PLAY || st_state == ST_CLOSE; }
 
@@ -731,30 +715,34 @@ static int start_order(int b, int view, int plain) {
     tick = now;
     if (dt < 0 || dt > 0.5f) dt = 0;
     moving = (b & 1) && bg_ok;
-    anim_view = view; g_late = view ? 1.00f : 0;
+    anim_view = view;
     anim_t = -1; shade = 0;
     if (!(b & 6)) start_reset();
     else if (b >> 4 != st_no || view != st_view) {
         cl_t = -1;
-        if ((b & 6) == 6 && st_state == ST_PLAY && view == st_view) { cl_rate = st_short ? SHORT_RATE : 1; cl_t = (now - st_from) / 1e6f * cl_rate + (st_short ? T_SHORT + g_late : 0); }
+        if ((b & 6) == 6 && st_state == ST_PLAY && view == st_view) { cl_rate = st_short ? SHORT_RATE : 1; cl_t = st_t; }
         else start_reset();
         st_no = b >> 4; st_view = view; st_short = b >> 2 & 1; st_step = 0; st_state = (b & 6) == 6 ? ST_CLOSE : st_short ? ST_WAIT : ST_LOAD;
         if (st_state != ST_CLOSE && (!bg_ok || !sk_prog)) { st_state = ST_DONE; answer("no"); }
-        st_from = now;
+        st_from = now; st_warm = 0;
     }
     if (st_state == ST_LOAD) {
         if (!start_load(view, st_step)) { say("ttvlive: no start animation\n"); start_free(); st_state = ST_DONE; answer("no"); }
         else if (++st_step == LOADS) { say("ttvlive: start animation %d loaded in %d ms\n", st_no, (int) ((now_us() - st_from) / 1000)); st_state = ST_WAIT; }
     }
-    if (st_state == ST_WAIT && (b & 8)) { st_state = ST_PLAY; st_from = st_last = now = now_us(); st_frames = st_worst = 0; answer("play"); }
+    if (st_state == ST_WAIT && !st_warm) st_warm = 1; /* draw_frame touches the pictures */
+    else if (st_state == ST_WAIT && (b & 8)) { st_state = ST_PLAY; st_from = st_last = now = now_us(); st_frames = st_worst = st_told = st_slowed = 0; st_t = st_short ? T_SHORT : 0; answer("play"); }
     if (st_state == ST_PLAY) {
         int d = (int) (now - st_last);
-        anim_t = (now - st_from) / 1e6f * (st_short ? SHORT_RATE : 1) + (st_short ? T_SHORT + g_late : 0);
-        if (d > st_worst) st_worst = d;
+        if (d > st_worst) { st_worst = d; st_worst_t = st_t; }
+        if (d > STEP) st_slowed++;
+        st_t += (d < 0 ? 0 : d > STEP ? STEP : d) / 1e6f * (st_short ? SHORT_RATE : 1);
+        anim_t = st_t; mv = 1;
+        if (anim_t >= T_DASH && !st_told) { st_told = 1; answer("dash"); }
         st_last = now; st_frames++;
         if (anim_t >= (st_short ? T_SHORT_END : T_END)) {
-            say("ttvlive: start animation %d (%s) done, %d frames in %d ms, longest gap %d ms\n", st_no, st_short ? "short" : "whole", st_frames, (int) ((now - st_from) / 1000), st_worst / 1000);
-            start_free(); anim_t = -1; st_state = ST_DONE;
+            say("ttvlive: start animation %d (%s) done, %d frames in %d ms, longest gap %d ms at %.2f, %d over %d ms\n", st_no, st_short ? "short" : "whole", st_frames, (int) ((now - st_from) / 1000), st_worst / 1000, st_worst_t, st_slowed, STEP / 1000);
+            answer("done"); start_free(); anim_t = -1; st_state = ST_DONE;
         } else up = !st_short && anim_t > T_DASH + 0.4f && anim_t < T_END - 0.55f;
     }
     if (st_state == ST_CLOSE) { /* without the pictures it only goes dark */
@@ -763,8 +751,10 @@ static int start_order(int b, int view, int plain) {
         else if (cl_t >= 0) { anim_t = cl_t + p * CLOSE_S * cl_rate; if (anim_t >= T_END) anim_t = -1; shade = ph(p, 0, 0.75f); }
         else { if (bg_ok && !plain) anim_t = T_OUT - p * (T_OUT - T_RING); shade = plain || !bg_ok ? p : ph(p, 0.62f, 0.97f); }
     }
-    bg_on = anim_t >= 0 || (moving && !slow);
-    { static float run; float want = anim_t >= 0 ? (float) up : cl((bg_rpm - 1500) / 5000.0f); run += (want - run) * fminf(1, dt * 4); bgt += dt; bgp += (1 + 5 * run) * dt; }
+    if (anim_t < 0 && dt > 0) { float w = moving && !slow ? 1 : 0, m = dt / 0.9f; mv = fabsf(w - mv) <= m ? w : mv + (w > mv ? m : -m); }
+    still_a = anim_t < 0 ? 1 - mv : st_state == ST_CLOSE && cl_t < 0 ? (1 - mv) * (1 - ph((now - st_from) / 1e6f, 0, 0.25f)) : 0;
+    bg_on = anim_t >= 0 || mv > 0;
+    { static float run; float want = anim_t >= 0 ? (float) up : cl((bg_rpm - 1500) / 5000.0f); run += (want - run) * fminf(1, dt * 4); if (mv < 1) dt *= mv; /* it runs out */ bgt += dt; bgp += (1 + 5 * run) * dt; }
     if (bgt > 3600) bgt = 0; /* the clock stays fine enough; the pattern jumps once an hour */
     if (bgp > 3600) bgp = 0;
     return st_state == ST_LOAD || st_state == ST_WAIT || st_state == ST_SHUT;

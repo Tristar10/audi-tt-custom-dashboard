@@ -16,7 +16,7 @@ package local.tt;
 public final class TeleStrip {
     /** The pictures' top-left corner on the screen and their size. */
     public static final int X0 = 12;
-    public static final int Y0 = 116;
+    public static final int Y0 = 116 + TeleLayout.DOWN;
     public static final int W = 1416;
     public static final int H = 176;
 

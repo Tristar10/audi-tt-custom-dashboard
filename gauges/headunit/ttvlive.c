@@ -400,6 +400,7 @@ static GLuint cur_tex;
 /* ttvstart.h: where the slot being drawn is on its way (shift, scale about a point, fade), animation time (-1 none) */
 static float g_dx, g_dy, g_s = 1, g_a = 1, g_px, g_py, anim_t = -1;
 static int anim_view, bg_on, bg_rpm;
+static float still_a; /* ttvstart.h */
 static void bg_draw(int view, float t);
 
 static void flush(void) {
@@ -691,6 +692,9 @@ static void live_slot(const Slot *s, int first_, int theme) {
         if (first_ && theme >= 0 && theme < 2 && ttheme[theme].id) {
             if (bg_on) {
                 bg_draw(anim_view, anim_t);
+                if (still_a > 0) { /* the still picture comes back over it */
+                    rect(&ttheme[theme], 0, 0, SW, SH, 0, 0, SW, SH, 0xffffff00u | (unsigned int) (still_a * 255), 1, NULL);
+                }
             } else {
                 rect(&ttheme[theme], 0, 0, SW, SH, 0, 0, SW, SH, 0xffffffffu, 1, NULL);
             }
@@ -867,6 +871,9 @@ static int draw_frame(const Buf *f) {
     glClearColor(0, 0, 0, 1);
     glClear(GL_COLOR_BUFFER_BIT);
     if (i) {
+        if (st_state == ST_WAIT) {
+            warm(anim_view);
+        }
         return n; /* black until the animation starts */
     }
     for (i = 0; i < n; i++) {
@@ -923,6 +930,9 @@ static int draw_frame(const Buf *f) {
                 s.qy[k] = s16(p + 4 * k + 2);
             }
             p += 16;
+        }
+        if (anim_t >= 0 && anim_t < T_HIT) {
+            continue; /* all of it is behind the start animation still */
         }
         slot_way(&s, i == 0, anim_view, anim_t);
         live_slot(&s, i == 0, theme);
@@ -1364,7 +1374,7 @@ int main(int argc, char **argv) {
         }
         fed = news;
         /* the animation runs at the display's pace; the background on its own only while no rpm comes */
-        if (!news && !hidden && !leave && !paused && (start_busy() || (moving && !slow && mono_us() - last >= 30000LL))) {
+        if (!news && !hidden && !leave && !paused && (start_busy() || (bg_live() && mono_us() - last >= 30000LL))) {
             news = 1;
         }
         if (leave && hidden) {
@@ -1375,12 +1385,13 @@ int main(int argc, char **argv) {
         }
         if (!paused && (!news || (hidden && blank))) {
             prev = 0;
-            feed_wait(!hidden && !leave && moving && !slow ? 10 : 50);
+            feed_wait(!hidden && !leave && bg_live() ? 10 : 50);
         } else {
             long long t0 = mono_us(), t1, t2;
             if (hidden) {
                 start_reset();
                 moving = slow = slows = 0;
+                mv = 0;
                 draw_blank();
                 blank = 1;
             } else {
@@ -1432,10 +1443,10 @@ int main(int argc, char **argv) {
             int d5 = p50(drw, nd), s5 = p50(swp, nd), i5 = p50(iv, ni), a5 = p50(age, na);
             say("ttvlive %lld s: %s, %d frames in, %d drawn in 5 s, draw p50 %.1f max %.1f ms, swap p50 %.1f max %.1f ms, "
                 "back to back %.1f ms, rpm arrival to shown p50 %d max %d ms, %d slots, %d calls, %d masks, %d resets, "
-                "%d lost, %d bad, %d not in the pack\n",
+                "%d lost, %d bad, %d not in the pack, background %s\n",
                 (now - start) / 1000000LL, hidden ? "view off" : "showing", feed_n - seen, drawn, d5 / 1000.0,
                 nd ? drw[nd - 1] / 1000.0 : 0.0, s5 / 1000.0, nd ? swp[nd - 1] / 1000.0 : 0.0, i5 / 1000.0, a5,
-                na ? age[na - 1] : 0, count, draws, nshape, resets, feed_lost, feed_bad, missing);
+                na ? age[na - 1] : 0, count, draws, nshape, resets, feed_lost, feed_bad, missing, slow ? "still, too slow" : mv > 0 ? "moves" : "still");
             if (moving && !slow && !hidden && !start_busy()) { /* a frame over 25 ms twice in a row: the rpm matters more */
                 slows = nd > 20 && d5 + s5 > 25000 ? slows + 1 : 0;
                 if (slows == 2) {

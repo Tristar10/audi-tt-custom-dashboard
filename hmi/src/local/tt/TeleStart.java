@@ -8,12 +8,16 @@ import java.io.File;
  *
  * The view coming on plays one of two: by itself after the MMI's start or the ignition (TeleIgn; until ttvlive
  * is up, about 30 s, this view stays away), and on a double press.
- *   whole   in P or N; ends at once when the car moves off (over 3 km/h)
- *   short   in gear, also while driving: the lights draw the frames, the values come in live, no rev sweep
+ *   whole   only when the lever is known to be in P or N, on the live page
+ *   short   always else, at any speed: the lights draw the frames, the values come in live, no rev sweep.
+ *           A whole one that runs when the lever leaves P or N, or the car rolls, turns into it (tele68)
  *   close   a double press off: the short one backwards into black, or whatever plays fades out; then the view goes
  *
- * Not with the OpenHaldex menu open, on another page or on coming back from another tab; these also end one
- * that runs: the dashboard is there at once. The shift sound and the power curves only ever see the real rpm.
+ * ttvlive holds the clock: it never skips a part when pictures take long, and says "dash" when the frames
+ * switch on (the rev sweep counts from there) and "done" at the end (tele68).
+ * The background moves only while the car stands (speed 0 for half a second); ttvlive lets it run out.
+ *
+ * Not with the OpenHaldex menu open or on coming back from another tab; the menu also ends one that runs. The shift sound and the power curves only ever see the real rpm.
  *
  *   /mnt/app/root/tt/tele-start-off   there = no start animation
  *   /mnt/app/root/tt/tele-bg-still    there = the background stands still, as before tele65
@@ -23,17 +27,16 @@ import java.io.File;
 final class TeleStart {
     private static final File NO_START = new File("/mnt/app/root/tt/tele-start-off");
     private static final File STILL = new File("/mnt/app/root/tt/tele-bg-still");
-    /** ttvlive's answer: "NUMBER play" or "NUMBER no". */
+    /** ttvlive's answer: "NUMBER play", "dash", "done", or "no". */
     private static final File ANSWER = new File("/tmp/tt-view-anim");
 
-    /** The whole animation's clock (ms), the same as in ttvstart.h: rev sweep up, at the top, down, the end. */
+    /** The whole animation's clock (ms), the same as in ttvstart.h: the frames switch on, rev sweep up, at the top, down, the end. */
+    private static final int DASH = 6680;
     private static final int UP = 7190;
     private static final int TOP = 7890;
     private static final int HOLD = 8290;
     private static final int DOWN = 9120;
     private static final int END = 9320;
-    /** Sport's runs this much later. */
-    private static final int SPORT = 1000;
     /** The whole one is only for the first moments after the MMI's start. */
     private static final long FIRST = 60000L;
 
@@ -63,6 +66,16 @@ final class TeleStart {
     private static int view;
     private static long at;
     private static boolean go;
+    private static boolean dash;
+    /** ttvlive has not answered. */
+    private static boolean blind;
+    /** So long after "go" (ms) the jar stops waiting for the answer. */
+    private static final long BLIND = 1500L;
+    private static long readAt;
+    /** The last lever position the boards sent (5 P, 6 R, 7 N, 8 D, 9 S, 14 manual), 0 = none yet. */
+    private static int lever;
+    private static long standAt;
+    private static boolean stands;
 
     // the rev sweep's borrowed values
     private static boolean link;
@@ -142,28 +155,41 @@ final class TeleStart {
         view = v;
         at = now;
         go = false;
+        dash = false;
         state = WAIT;
         ANSWER.delete();
-        TeleLog.note(new StringBuffer("tele start: animation ").append(number).append(all ? " whole" : " short").toString());
+        TeleLog.note(new StringBuffer("tele start: animation ").append(number).append(all ? " whole" : " short").append(", lever ").append(lever).toString());
     }
 
-    /** The lever is in neither P nor N. Without word from the boards: no. */
-    private static boolean inGear(TeleLayout l) {
-        int s = l.has[TeleLayout.CH_SELECTOR] ? (l.val[TeleLayout.CH_SELECTOR] + 500) / 1000 : 0;
-        if (s > 0) {
-            return s != 5 && s != 7;
+    /** The lever is in P or N and the car stands. Without word from the boards: no. */
+    private static boolean parked(TeleLayout l) {
+        if (l.has[TeleLayout.CH_SPEED] && l.val[TeleLayout.CH_SPEED] > 3000) {
+            return false;
         }
-        return l.has[TeleLayout.CH_GEAR] && l.val[TeleLayout.CH_GEAR] >= 500;
+        if (lever > 0) {
+            return lever == 5 || lever == 7;
+        }
+        return l.has[TeleLayout.CH_GEAR] && l.val[TeleLayout.CH_GEAR] < 500;
     }
 
     /** Before the layout is built. True: this view must not show itself now. */
-    static boolean step(TeleLayout l, int v, boolean live, long now) {
+    static boolean step(TeleLayout l, int v, boolean menu, boolean live, long now) {
         if (bootAt == 0L || now < bootAt || now - bootAt > 86400000L * 365L) {
             bootAt = now; // the clock may jump once, when the car sets it
         }
-        String no = !wanted ? "switched off" : !live ? "menu or another page" : !l.themed ? "no theme"
+        String no = !wanted ? "switched off" : menu ? "menu" : !l.themed ? "no theme"
             : TeleNat.over() ? "over the HMI layer" : null;
-        boolean rolls = l.has[TeleLayout.CH_SPEED] && l.val[TeleLayout.CH_SPEED] > 3000;
+        int s = l.has[TeleLayout.CH_SELECTOR] ? (l.val[TeleLayout.CH_SELECTOR] + 500) / 1000 : 0;
+        if (s > 0) {
+            lever = s;
+        }
+        if (!l.has[TeleLayout.CH_SPEED] || l.val[TeleLayout.CH_SPEED] >= 500) {
+            standAt = 0L;
+        } else if (standAt == 0L || now < standAt) {
+            standAt = now;
+        }
+        stands = standAt != 0L && now - standAt >= 500L;
+        boolean all = live && parked(l);
         long asked = askedAt;
         // a running engine counts more than the signal
         boolean ign = !TeleIgn.off() || (l.link && l.has[TeleLayout.CH_RPM] && l.val[TeleLayout.CH_RPM] > 300000);
@@ -171,14 +197,18 @@ final class TeleStart {
             askedAt = 0L;
             if (no != null) {
                 drop(no);
-            } else if (whole && rolls) {
-                drop("the car moves");
             } else if (closeAsked == 0L && closeFrom != 0L) {
                 drop("pressed again while it closed");
             } else if (v != view) {
                 drop("Classic/Sport changed");
             } else if (!TeleNat.running()) {
                 drop("ttvlive is gone");
+            } else if (whole && !all) {
+                if (state == PLAY && time(now) >= DASH) {
+                    drop("not parked, the dashboard is up");
+                } else {
+                    begin(false, v, now);
+                }
             }
         } else if (first && ign && asked == 0L && closeAsked == 0L && (ignAt == 0L || now - ignAt >= SETTLE || now < ignAt)) {
             if (no != null || now - bootAt > FIRST || !(TeleNat.running() || TeleAuto.coming())) {
@@ -189,7 +219,7 @@ final class TeleStart {
             } else if (TeleNat.running()) {
                 first = false;
                 askedAt = 0L;
-                begin(!rolls && !inGear(l), v, now);
+                begin(all, v, now);
             } else {
                 return true;
             }
@@ -203,7 +233,7 @@ final class TeleStart {
                 first = false;
             }
             if (no == null && TeleNat.running() && now >= asked && now - asked < FIRST) {
-                begin(!rolls && !inGear(l), v, now);
+                begin(all, v, now);
             }
         }
         if (state == WAIT) {
@@ -213,18 +243,45 @@ final class TeleStart {
             }
             String a = go ? TeleRef.readLine(ANSWER) : null;
             if (a != null && a.startsWith(new StringBuffer().append(number).append(' ').toString())) {
-                if (a.endsWith("play")) {
-                    state = PLAY;
-                    at = now;
-                } else {
+                if (a.endsWith("no")) {
                     drop("ttvlive cannot");
+                } else {
+                    state = PLAY;
+                    blind = false;
+                    at = now;
+                    readAt = 0L;
                 }
-            } else if (now < at || now - at > (go ? 6000L : 10000L)) {
-                drop("no answer");
+            } else if (now < at || now - at > (go ? BLIND : 10000L)) {
+                if (go && now >= at) { // it plays all the same: by our own clock then, never cut it off
+                    state = PLAY;
+                    blind = true;
+                    dash = true;
+                    TeleLog.note(new StringBuffer("tele start: animation ").append(number).append(", no answer from ttvlive, by the clock").toString());
+                } else {
+                    drop("no answer");
+                }
             }
         }
-        if (state == PLAY && (now < at || (whole ? time(now) >= END : now - at >= SHORT_MS))) {
-            state = NONE;
+        if (state == PLAY) {
+            if (now < readAt || now - readAt >= 40L) {
+                readAt = now;
+                String a = TeleRef.readLine(ANSWER);
+                if (a != null && a.startsWith(new StringBuffer().append(number).append(' ').toString())) {
+                    if (a.endsWith("done")) {
+                        state = NONE;
+                    } else if (a.endsWith("dash") && (!dash || blind)) {
+                        blind = false;
+                        dash = true;
+                        at = now - DASH;
+                    }
+                }
+            }
+            if (state == PLAY && blind && now - at >= (whole ? END : SHORT_MS) * 3L / 2L) {
+                state = NONE;
+            }
+            if (state == PLAY && (now < at || now - at >= (whole ? 3L * END : 5L * SHORT_MS))) {
+                drop("it takes too long");
+            }
         }
         return state != NONE && !TeleNat.shows();
     }
@@ -235,7 +292,7 @@ final class TeleStart {
 
     /** The byte for ttvlive (ttvstart.h). */
     static int order() {
-        int b = moves ? 1 : 0;
+        int b = moves && stands ? 1 : 0;
         if (closeAsked != 0L && closeFrom != 0L) {
             b |= 6 | number << 4;
         } else if (state != NONE) {
@@ -245,7 +302,8 @@ final class TeleStart {
     }
 
     private static int time(long now) {
-        return (int) (now - at) - (view == TeleLayout.VIEW_SMALL ? SPORT : 0);
+        int t = (int) (now - at);
+        return dash || t < DASH ? t : DASH - 1;
     }
 
     /** Before TeleLayout.build, after the shift sound has seen the real rpm. True: call after() too. */

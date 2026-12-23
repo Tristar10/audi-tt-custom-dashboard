@@ -1583,3 +1583,23 @@ Replaces tele66's "once per ignition" rule.
 - Until `ttvlive` is up after the MMI's start the view stays away, now also while driving.
 - **Fade-out** 1.2 s, also in the middle of a start animation (that one runs on and goes dark). Mute twice also works with the
   OpenHaldex menu open.
+
+### tele68: the cut-off found, livery scene, still background while driving, rev strip clear of the dials (2026-12-23, PC-tested, not on the car yet)
+The user drove tele67: the animations work, but the ending was missing. Two phone videos showed why.
+- **The cut-off.** Both views jumped to the finished dashboard 6.0 s after the start (Classic in the middle of the outline, Sport
+  still on the card), and the rev sweep never ran. That is the jar's "no answer" limit: it never saw `ttvlive`'s "NUMBER play".
+  `ttvlive` wrote `/tmp/tt-view-anim.new` and renamed it; the car's `/tmp` has no `mkdir` either and very likely no `rename`
+  (concluded from the videos and the code, no log). Now it writes the file directly. If the answer still does not come within
+  1.5 s, the jar goes by its own clock and lets the animation finish.
+- **The clock cannot skip.** A picture that takes longer than 60 ms counts as 60 ms: a slow unit plays it slower, not shorter.
+  `ttvlive` also answers "dash" and "done", which the jar follows. All pictures are touched once behind the black before the start.
+- **Less drawing.** Until the glass breaks the dashboard behind the animation is not drawn (18 -> 5 draw calls in the opening; all
+  1585 compared pictures identical). The videos show very roughly 15-25 pictures/s during the animation.
+- **Livery scene** instead of the card, the same in both views: slanted slats of picture and colour shoot in along their slant, the
+  names drop down the two colour slats, Kamitsubaki Studio, the rings and Audi Sport under them. Measured against the clip guide.
+  Sport's animation is no longer 1 s longer.
+- **Which one plays:** P or N standing: the whole one. Everything else, at any speed: the short outline, never straight to the
+  dashboard. The last known lever position counts; leaving P or N during the whole one switches to the short one.
+- **Moving background only at standstill.** When the car moves off it runs out and fades into the still picture in 0.9 s.
+- **Classic layout:** the shift lights stay; the rev strip shares its top line with their frame, its arms are flatter and
+  everything below is 12 px lower, so nothing overlaps and the strip clears both stock dials.
