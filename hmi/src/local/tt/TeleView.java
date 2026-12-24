@@ -1738,9 +1738,12 @@ public final class TeleView implements Runnable {
         return UI.isOpen();
     }
 
-    /** Our view is on screen right now (on, on the map tab, and shown). */
+    /**
+     * Our view or its menu is on screen: on, and on the map tab (the tick draws by the same two).
+     * tele70: not shownVisible, that is only this jar's own nodes, hidden while ttvlive draws.
+     */
     static boolean showing() {
-        return on && mapNow && shownVisible;
+        return on && mapNow;
     }
 
     /** tele66: on with the start animation, off with the closing one (the tick then switches off). */

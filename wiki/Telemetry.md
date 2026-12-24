@@ -1612,3 +1612,12 @@ the dashboard stood on the Haldex page, and tele68 played the whole animation on
   changed on the way back. Now only while the view is on screen.
 - **Late lever:** after the MMI's start the first animation waits up to 8 s for the engine board's lever position (channel 31 or
   13) while the map shows; tele68 took the short one. A rolling car does not wait.
+
+### tele70: the wheel works on the dashboard again (2026-12-24, PC-tested, not on the car yet)
+User on tele69: the wheel no longer rolls to the Haldex page, nor in the OpenHaldex menu. Caused by tele69's stray-roll fix.
+- **Cause:** `TeleView.showing()` asked for `shownVisible`, which is only true while the jar's own nodes are up. While ttvlive
+  draws they are hidden, so every roll was dropped. The same check had let the wheel's roll and press through to the hidden
+  map since tele60.
+- **Fix:** `showing()` = telemetry on and the map tab up, the two things the tick draws by. The menu is covered by it too.
+- **Test:** real `KeyEvent`/`WheelButtonEvent` objects through `TeleKeys.enqueue`: tele69 fails, tele70 passes (pages, menu,
+  other cockpit tab, telemetry off). The 29 animation scenarios are the same as tele69.
