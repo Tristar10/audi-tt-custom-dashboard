@@ -1621,3 +1621,13 @@ User on tele69: the wheel no longer rolls to the Haldex page, nor in the OpenHal
 - **Fix:** `showing()` = telemetry on and the map tab up, the two things the tick draws by. The menu is covered by it too.
 - **Test:** real `KeyEvent`/`WheelButtonEvent` objects through `TeleKeys.enqueue`: tele69 fails, tele70 passes (pages, menu,
   other cockpit tab, telemetry off). The 29 animation scenarios are the same as tele69.
+
+### tele71: the same dashboard on AltScreen v68 (2026-12-24, PC-tested, not on the car yet)
+User: build it on the latest AltScreen. AltScreen `main` (jar v68, supervisor v11) merged into the car's combined jar.
+- **From AltScreen:** settings page in the map options with saved choices, AltScreen map on/off without a replug, exit
+  numbers from the phone's exit field, Classic turn panel follows the stock window.
+- **Dashboard:** no `Tele*.java` changed against tele70. Wheel test passes; the 29 animation scenarios give the same output.
+- **Keys:** the settings page uses the wheel's codes (17, 20), which the dashboard keeps while it is up. Switch the dashboard
+  off before opening the map options.
+- **Kit:** also installs supervisor v11 and the merged `tt.sh`; undo puts back what was there.
+
