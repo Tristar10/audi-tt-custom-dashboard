@@ -134,33 +134,39 @@ timeline
         Dec 05 : Direct audio : Native overlay
         Dec 16 : Whole view native (ttvlive) : Smooth on the road
         Dec 17 : Starts by itself : Own repository
+    section Look
+        Dec 22-23 : Start animation : Livery scene
+        Dec 24 : Works in the car (tele71)
 ```
 
-Each step links to the [Telemetry wiki page](wiki/Telemetry.md), which has the details, logs and
+Newest first. Each step links to the [Telemetry wiki page](wiki/Telemetry.md), which has the details, logs and
 car results. **Structural** marks a change in how the system is built, not only in what it shows.
 
 | Date | Step | What changed |
 |---|---|---|
-| 2026-11-22 | [Goal and the link](wiki/Telemetry.md#goal-user-2026-11-22) | **Structural:** boards send UDP datagrams over the [MMI's hotspot](wiki/Telemetry.md#which-side-is-the-access-point) with a small [protocol](wiki/Telemetry.md#link-protocol) (frames, acks, commands). |
-| 2026-11-23 | [tele1: first view](wiki/Telemetry.md#parked-test-tele1) | **Structural:** the view runs inside the MMI's own Java HMI (a jar), drawn in the map area. Parked test with demo values. |
-| 2026-11-23 | [tele5/6: first road test](wiki/Telemetry.md#earlier-tele6) | Live data on the road. The screen froze at the limiter; fixed by redrawing less. |
-| 2026-11-24 | [tele12: wheel keys](wiki/Telemetry.md#earlier-tele12) | The steering-wheel scroll wheel drives the view (double press on/off, roll for pages). |
-| 2026-11-24 | [tele13-16: Sport view](wiki/Telemetry.md#earlier-tele13-to-tele16) | A second layout for the cockpit's small (Sport) view, beside the large centre dial. |
-| 2026-11-24 | [tele17/18: Haldex control](wiki/Telemetry.md#earlier-tele17) | Presets, mode and lock from the wheel, as a [pop-up](wiki/Telemetry.md#earlier-tele18) over the view. |
-| 2026-11-24 | [tele19/20: Haldex page](wiki/Telemetry.md#earlier-tele19) | Front/rear split, lock, steering and clutch temperature on the car's own top-down picture. |
-| 2026-11-25 | [tele25/26: clip guides, launch](wiki/Telemetry.md#tele25) | Layout fitted to what the cluster leaves visible; [launch banner](wiki/Telemetry.md#tele26). |
-| 2026-12-01 | [tele37: power page](wiki/Telemetry.md#tele37-engine-power-page-2026-12-01) | Live power and torque against rpm, like a dyno sheet. |
-| 2026-12-02 | [tele39: shift sound](wiki/Telemetry.md#tele39-shift-sound-2026-12-02) | **Shift buzzer:** my own sound played by the head unit while the lights are red. |
-| 2026-12-03 | [tele40: lights and buzzer points](wiki/Telemetry.md#tele40-lights-from-5000-shift-sound-at-6200-drive-select-2026-12-03) | Shift lights from 5000 rpm, buzzer at 6200 (this ringtone version was armed only in Dynamic + Tiptronic). |
-| 2026-12-04 | [tele47: one owner per channel](wiki/Telemetry.md#tele47-one-owner-board-per-channel-2026-12-04) | **Structural:** a second board (powertrain) sends the fast engine data; each value has one sender. |
-| 2026-12-05 | [tele55: direct sound](wiki/Telemetry.md#tele55-lead-time-and-the-direct-ann2-sound-2026-12-05) | **Structural:** the buzzer goes straight to an NVIDIA audio channel, no audio manager, much less delay. |
-| 2026-12-05 | [Native overlay](wiki/Telemetry.md#native-overlay-step-1-ttovl-2026-12-05) | **Structural:** a native C program draws on its own display window; first the [rev strip](wiki/Telemetry.md#tele57--ovl2-the-rev-strip-on-the-native-overlay-2026-12-06). |
-| 2026-12-06 | [Whole view in C](wiki/Telemetry.md#option-b-the-whole-view-in-c-and-tele59-reference-shots-2026-12-06) | **Structural:** decision to draw everything natively; the jar only computes the layout. |
-| 2026-12-16 | [ttvlive + tele60](wiki/Telemetry.md#ttvlive--tele60-the-whole-view-native-2026-12-16) | **Structural:** the whole view drawn by `ttvlive` (GLES2); the jar sends it the layout. |
-| 2026-12-16 | [Smooth on the road](wiki/Telemetry.md#stock-map-off-and-openhaldex-bluetooth-silent-smooth-on-the-road-2026-12-16-car) | Data came in bunches with the [Wi-Fi beacon](wiki/Telemetry.md#data-arrives-in-step-with-the-wi-fi-beacon-2026-12-16-cause-bluetooth-on-the-board) (board Bluetooth) and the [stock map](wiki/Telemetry.md#tele62-the-stock-map-rests-behind-the-view-2026-12-16-car-tested-this-was-the-lost-frames) kept redrawing behind; both fixed: about 47 pictures a second. |
-| 2026-12-17 | [tele63/64: starts by itself](wiki/Telemetry.md#tele64-in-the-car-2026-12-17-confirmed) | The jar starts the fast view itself; [drive 2](wiki/Telemetry.md#drive-2-on-2026-12-17-tele64-openhaldex-v1165-engine-board-v0136): 99.8 % drawn, wheel pop-up proven. |
+| 2026-12-24 | [tele71: on the latest AltScreen](wiki/Telemetry.md#tele71-the-same-dashboard-on-altscreen-v68-2026-12-24-works-on-the-car) | The same dashboard merged with AltScreen v68 in the test car. Works. |
+| 2026-12-24 | [tele69/70: pages and wheel](wiki/Telemetry.md#tele70-the-wheel-works-on-the-dashboard-again-2026-12-24-on-the-car-as-part-of-tele71) | The long animation plays on every page; stray wheel rolls no longer change the page. |
+| 2026-12-23 | [tele67/68: animation by gear](wiki/Telemetry.md#tele68-the-cut-off-found-livery-scene-still-background-while-driving-rev-strip-clear-of-the-dials-2026-12-23-on-the-car) | Long animation in P or N, a short outline in gear, a fade-out on closing; the livery scene; the background moves only at standstill. |
+| 2026-12-22 | [tele65: start animation](wiki/Telemetry.md#tele65-start-animation-moving-background-mute-twice-2026-12-22-first-seen-on-the-car-with-tele67) | A start animation for Classic and Sport, a moving background, and mute twice as a second toggle. |
 | 2026-12-17 | [dash1: own repository](wiki/Telemetry.md#dash1-the-dashboard-only-jar-2026-12-17-pc-checked) | **Structural:** a dashboard-only jar, separate from the CarPlay port. |
-| 2026-12-22 | [tele65: start animation](wiki/Telemetry.md#tele65-start-animation-moving-background-mute-twice-2026-12-22-pc-tested-not-on-the-car-yet) | A start animation for Classic and Sport, a moving background, and mute twice as a second toggle. Not tested in the car yet. |
+| 2026-12-17 | [tele63/64: starts by itself](wiki/Telemetry.md#tele64-in-the-car-2026-12-17-confirmed) | The jar starts the fast view itself; [drive 2](wiki/Telemetry.md#drive-2-on-2026-12-17-tele64-openhaldex-v1165-engine-board-v0136): 99.8 % drawn, wheel pop-up proven. |
+| 2026-12-16 | [Smooth on the road](wiki/Telemetry.md#stock-map-off-and-openhaldex-bluetooth-silent-smooth-on-the-road-2026-12-16-car) | Data came in bunches with the [Wi-Fi beacon](wiki/Telemetry.md#data-arrives-in-step-with-the-wi-fi-beacon-2026-12-16-cause-bluetooth-on-the-board) (board Bluetooth) and the [stock map](wiki/Telemetry.md#tele62-the-stock-map-rests-behind-the-view-2026-12-16-car-tested-this-was-the-lost-frames) kept redrawing behind; both fixed: about 47 pictures a second. |
+| 2026-12-16 | [ttvlive + tele60](wiki/Telemetry.md#ttvlive--tele60-the-whole-view-native-2026-12-16) | **Structural:** the whole view drawn by `ttvlive` (GLES2); the jar sends it the layout. |
+| 2026-12-06 | [Whole view in C](wiki/Telemetry.md#option-b-the-whole-view-in-c-and-tele59-reference-shots-2026-12-06) | **Structural:** decision to draw everything natively; the jar only computes the layout. |
+| 2026-12-05 | [Native overlay](wiki/Telemetry.md#native-overlay-step-1-ttovl-2026-12-05) | **Structural:** a native C program draws on its own display window; first the [rev strip](wiki/Telemetry.md#tele57--ovl2-the-rev-strip-on-the-native-overlay-2026-12-06). |
+| 2026-12-05 | [tele55: direct sound](wiki/Telemetry.md#tele55-lead-time-and-the-direct-ann2-sound-2026-12-05) | **Structural:** the buzzer goes straight to an NVIDIA audio channel, no audio manager, much less delay. |
+| 2026-12-04 | [tele47: one owner per channel](wiki/Telemetry.md#tele47-one-owner-board-per-channel-2026-12-04) | **Structural:** a second board (powertrain) sends the fast engine data; each value has one sender. |
+| 2026-12-03 | [tele40: lights and buzzer points](wiki/Telemetry.md#tele40-lights-from-5000-shift-sound-at-6200-drive-select-2026-12-03) | Shift lights from 5000 rpm, buzzer at 6200 (this ringtone version was armed only in Dynamic + Tiptronic). |
+| 2026-12-02 | [tele39: shift sound](wiki/Telemetry.md#tele39-shift-sound-2026-12-02) | **Shift buzzer:** my own sound played by the head unit while the lights are red. |
+| 2026-12-01 | [tele37: power page](wiki/Telemetry.md#tele37-engine-power-page-2026-12-01) | Live power and torque against rpm, like a dyno sheet. |
+| 2026-11-25 | [tele25/26: clip guides, launch](wiki/Telemetry.md#tele25) | Layout fitted to what the cluster leaves visible; [launch banner](wiki/Telemetry.md#tele26). |
+| 2026-11-24 | [tele19/20: Haldex page](wiki/Telemetry.md#earlier-tele19) | Front/rear split, lock, steering and clutch temperature on the car's own top-down picture. |
+| 2026-11-24 | [tele17/18: Haldex control](wiki/Telemetry.md#earlier-tele17) | Presets, mode and lock from the wheel, as a [pop-up](wiki/Telemetry.md#earlier-tele18) over the view. |
+| 2026-11-24 | [tele13-16: Sport view](wiki/Telemetry.md#earlier-tele13-to-tele16) | A second layout for the cockpit's small (Sport) view, beside the large centre dial. |
+| 2026-11-24 | [tele12: wheel keys](wiki/Telemetry.md#earlier-tele12) | The steering-wheel scroll wheel drives the view (double press on/off, roll for pages). |
+| 2026-11-23 | [tele5/6: first road test](wiki/Telemetry.md#earlier-tele6) | Live data on the road. The screen froze at the limiter; fixed by redrawing less. |
+| 2026-11-23 | [tele1: first view](wiki/Telemetry.md#parked-test-tele1) | **Structural:** the view runs inside the MMI's own Java HMI (a jar), drawn in the map area. Parked test with demo values. |
+| 2026-11-22 | [Goal and the link](wiki/Telemetry.md#goal-user-2026-11-22) | **Structural:** boards send UDP datagrams over the [MMI's hotspot](wiki/Telemetry.md#which-side-is-the-access-point) with a small [protocol](wiki/Telemetry.md#link-protocol) (frames, acks, commands). |
 
 Next: a gap-free shift buzzer (a resident native player instead of restarting one per clip), and a fuller
 font pack for the native view.

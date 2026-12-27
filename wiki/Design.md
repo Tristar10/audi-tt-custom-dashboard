@@ -32,7 +32,7 @@ The **shift buzzer** says "shift now" without taking the eyes off the road
 Haldex presets, mode and lock come from the steering-wheel scroll wheel
 ([tele17](Telemetry.md#earlier-tele17)):
 
-- double press switches the view, rolling changes pages;
+- double press (wheel or mute button) switches the view, rolling changes pages;
 - the Haldex control is a pop-up over an unchanged screen ([tele18](Telemetry.md#earlier-tele18)),
   and each command is answered by the board, so the screen shows what the Haldex really does.
 
@@ -77,6 +77,8 @@ Haldex presets, mode and lock come from the steering-wheel scroll wheel
 
 - **Render first.** Every look is rendered in the simulator with the car's own layout, checked, and
   approved before a build ([tele25](Telemetry.md#tele25)).
+- **Animate only when it can't distract.** The long start animation plays in P or N; in gear only a short outline does, and
+  the moving background stops when the car moves off ([tele68](Telemetry.md#tele68-the-cut-off-found-livery-scene-still-background-while-driving-rev-strip-clear-of-the-dials-2026-12-23-on-the-car)).
 - **One considered build per change**, tested on the car with a kit and its log.
 - **Safe tests.** Parked tests and demo rev sweeps instead of redline pulls on the street
   ([tele54](Telemetry.md#tele54-demo-sweep-through-the-shift-sound-path-quiet-shift-sound-flash-on-its-switch-moments-2026-12-05)).

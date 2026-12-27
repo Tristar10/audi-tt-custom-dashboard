@@ -27,12 +27,14 @@ rules in them hold for the dashboard too.
   [joeyQuery's MHI2-altScreen](https://github.com/Tristar10/MHI2-altScreen)
 - Simulator: [audi-tt-8s-MHI2-drawing-sim](https://github.com/Tristar10/audi-tt-8s-MHI2-drawing-sim)
 
-## Status (2026-12-17)
+## Status (2026-12-26)
 
 | Part | State |
 |---|---|
 | Boards to MMI over the hotspot (UDP 49162, TTG1 frames, TTA1 acks) | Works, about 46 frames/s with OpenHaldex's Bluetooth silent |
 | Fast native view (ttvlive, displayable 61) started by the jar | Works on the road: 99.8 % of arriving frames drawn, 11-13 ms |
 | Haldex pop-up (presets, mode, lock from the wheel) | Works |
+| Start animation, fade-out, mute twice as a toggle (tele65-71) | Works in the car (tele71, 2026-12-24); frame rate not measured since tele64 |
+| Shift buzzer | Works, with short gaps between clips; not fixed |
 | Dashboard-only jar (`tt-dash.jar`, no CarPlay code) | Built and checked on the PC; the test car runs the same dashboard code in the CarPlay port's jar |
 | Missing letters in the native view's font pack at some sizes | Known, not fixed |
